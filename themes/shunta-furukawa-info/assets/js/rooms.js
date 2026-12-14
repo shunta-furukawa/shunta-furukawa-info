@@ -1,4 +1,6 @@
-import { PINK, currentColor, saveColor } from './avatar-theme.js';
+import { createBag } from './room-bag.js';
+import { souvenirs } from './room-items.js';
+import { PINK, saveColor } from './avatar-theme.js';
 const byId = (id) => document.getElementById(id);
 const all = (selector, root = document) =>
   Array.from(root.querySelectorAll(selector));
@@ -7,8 +9,7 @@ const stage = byId('stage'),
   reading = byId('reading'),
   pages = byId('pages');
 const aliases = {
-  profile: 'lobby',
-  about: 'lobby',
+  about: 'profile',
   map: 'lobby',
   contents: 'lobby',
   signal: 'lobby',
@@ -20,7 +21,6 @@ const aliases = {
   help: 'tutorial',
 };
 const legacy = [
-  'inventory',
   'ending',
   'settings',
   'philosophy',
@@ -52,32 +52,118 @@ const lists = new Map();
 function task(key) {
   if (room?.id !== 'tutorial' || !key || done.has(key)) return;
   done.add(key);
+  if (key === 'chip')
+    byId('hint').textContent = '扉の前で「入る」か、門をタップ';
   const li = document.querySelector('[data-task="' + key + '"]');
   if (li) {
     li.classList.add('done');
     li.setAttribute('aria-label', li.innerText + ' 完了');
   }
 }
+
+const panel = byId('panel');
+const home = byId('lobby');
+const bag = createBag(() => localStorage);
+const catalog = new Map(souvenirs.map((item) => [item.id, item]));
+const locked = (el) => el.dataset.locked === 'true';
+let receipt, hintTimer;
+function hint(text) {
+  clearTimeout(hintTimer);
+  const el = byId('hint');
+  el.textContent = text;
+  el.hidden = false;
+  hintTimer = setTimeout(() => {
+    el.hidden = true;
+  }, 5000);
+}
+function updateItems() {
+  for (const item of souvenirs)
+    byId(item.id).dataset.locked = String(!bag.has(item.id));
+  for (const a of all('.links a[href^="#"]'))
+    a.hidden = !bag.has(a.hash.slice(1));
+  for (const group of all('.links')) {
+    const title = group.previousElementSibling;
+    if (title?.matches('h4'))
+      title.hidden = !group.querySelector('a:not([hidden])');
+  }
+  const count = bag.count(),
+    progress = count + ' / ' + souvenirs.length;
+  byId('count').textContent = byId('progress').textContent = progress;
+  byId('meter').max = souvenirs.length;
+  byId('meter').value = count;
+  const select = byId('slot');
+  Array.from(select.options).forEach((option, i) => {
+    option.textContent = 'FILE ' + (i + 1) + '　◆ ' + bag.count(i);
+  });
+  select.selectedIndex = bag.active;
+  byId('save-state').textContent = bag.persistent
+    ? 'この端末に自動保存'
+    : 'この画面でのみ有効';
+}
+function renderBag() {
+  byId('tip').textContent = bag.count()
+    ? '持ち物を選んで記録を読み返そう。'
+    : 'まずはロビーの中央にあるコンパスを調べてみよう。';
+  const collected = [],
+    missing = [];
+  souvenirs.forEach(({ id, name }, i) => {
+    const item = byId(id),
+      owned = bag.has(id);
+    const location =
+      id === 'profile'
+        ? 'ロビー'
+        : item.closest('section').querySelector('h2').textContent;
+    const row = document.createElement('li');
+    const entry = document.createElement(owned ? 'a' : 'button');
+    if (owned) entry.href = '#' + id;
+    else entry.disabled = true;
+    const serial = document.createElement('small'),
+      text = document.createElement('strong'),
+      meta = document.createElement('span');
+    serial.textContent = String(i + 1).padStart(2, '0');
+    text.textContent = owned ? name : '？？？';
+    meta.textContent = owned ? item.dataset.tab + '　›' : location;
+    entry.append(serial, text, meta);
+    row.append(entry);
+    (owned ? collected : missing).push(row);
+  });
+  // Group acquired entries at the top without changing their collection numbers.
+  byId('items').replaceChildren(...collected, ...missing);
+}
 function setMode() {
   stage.hidden = readOnly || failed;
-  if (stage.hidden && document.body.classList.contains('wide'))
-    byId('expand').click();
   document.body.classList.toggle('reading', stage.hidden);
-  reading.textContent = readOnly ? '3Dで遊ぶ' : '読むモード';
-  reading.hidden = failed;
-  game?.pause(stage.hidden);
+  byId('reader').hidden = !stage.hidden;
+  byId('play').hidden = failed;
+  byId('reading').hidden = byId('resume').hidden = stage.hidden;
+  if (stage.hidden) {
+    game?.leave();
+    panel.close();
+    document.querySelector('.layout').append(pages);
+  } else panel.append(pages);
+  pages.hidden = false;
 }
 function linkTo(id) {
   if (location.hash === '#' + id) route();
   else location.hash = id;
 }
+function collect(id) {
+  if (bag.collect(id, accent)) {
+    receipt = id;
+    updateItems();
+    game?.refreshItems();
+  }
+  linkTo(id);
+}
 function inspect(index) {
-  if (
-    document.body.classList.contains('wide') &&
-    room.id !== 'lobby' &&
-    room.id !== 'tutorial'
-  )
-    byId('expand').click();
+  if (index === -1) {
+    collect('profile');
+    return;
+  }
+  if (index === -2) {
+    linkTo('lobby');
+    return;
+  }
   if (room.id === 'tutorial') {
     task('door');
     linkTo('lobby');
@@ -85,13 +171,62 @@ function inspect(index) {
   }
   const item = lists.get(room)[index];
   if (!item) return;
-  if (room.id === 'contact') {
-    item.focus();
-    item.scrollIntoView({ block: 'nearest' });
+  if (item.id && catalog.has(item.id)) collect(item.id);
+  else linkTo(item.id || item.hash.slice(1));
+}
+function dismiss() {
+  panel.close();
+  byId('theme').open = false;
+  game?.freeze(false);
+  byId('viewport').focus({ preventScroll: true });
+}
+function resume() {
+  stopBeat();
+  history.replaceState(null, '', '#' + room.id);
+  dismiss();
+}
+function show(section, title, paused = false) {
+  for (const el of rooms) el.hidden = el !== section;
+  byId('options').hidden = !paused;
+  byId('return-lobby').hidden = room === home;
+  byId('skip').hidden = room === home;
+  byId('compass').hidden = !stage.hidden || paused;
+  const back = byId('back-panel');
+  back.hidden = paused || stage.hidden;
+  const toBag = section.id === 'locked' || !byId('receipt').hidden;
+  back.textContent = toBag ? '← 持ち物' : '← メニュー';
+  back.onclick = () => linkTo(toBag ? 'inventory' : 'menu');
+  if (stage.hidden) {
+    window.scrollTo(0, 0);
     return;
   }
-  if (item.id) linkTo(item.id);
-  else item.click();
+  game?.freeze(true);
+  byId('panel-title').textContent = title;
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+  byId('close-panel').focus({ preventScroll: true });
+}
+function menu() {
+  if (!stage.hidden && !panel.open) linkTo('menu');
+}
+function loadRoom() {
+  if (game && !stage.hidden) game.enter(room, lists.get(room), accent);
+}
+// In low-power mode each numbered spot still takes a deliberate search.
+function searchRoom() {
+  byId('search-title').textContent = room.querySelector('h2').textContent;
+  byId('spots').replaceChildren(
+    ...lists.get(room).map((item, i) => {
+      const button = document.createElement('button');
+      button.className = 'row';
+      button.textContent = locked(item)
+        ? '◆　' + String(i + 1).padStart(2, '0') + '　？？？ を拾う'
+        : item.dataset.tab + ' →';
+      button.onclick = () => inspect(i);
+      return button;
+    }),
+  );
+  show(byId('search'), room.dataset.room);
 }
 function route() {
   let key = location.hash.slice(1) || start;
@@ -102,77 +237,108 @@ function route() {
   if (/^career-\d{4}$/.test(key))
     key =
       all('#career article').find((a) => a.id.startsWith(key))?.id || 'career';
-  if (key === 'tutorial' && (failed || readOnly)) {
-    location.replace('#lobby');
-    return;
-  }
-  const target = byId(Object.hasOwn(aliases, key) ? aliases[key] : key);
-  const next = target?.closest('[data-room]') || byId('lobby');
-  if (next.id !== 'tutorial') save('visited', 'yes');
-  if (next !== room || target?.id !== 'playroom-beat') stopBeat();
+  if (Object.hasOwn(aliases, key)) key = aliases[key];
+  if (key === 'tutorial' && stage.hidden) key = 'lobby';
+  stopBeat();
+  const target = byId(key);
+  const article = target?.matches('article[data-stop]') ? target : null;
+  const overlay =
+    article ||
+    ['contact', 'profile', 'guide', 'menu', 'inventory'].includes(key);
+  const next = overlay
+    ? room || article?.closest('section') || home
+    : target?.matches('section[data-src]')
+      ? target
+      : home;
   const changed = room !== next;
   room = next;
-  const training = room.id === 'tutorial';
-  byId('guide').href = training ? '#lobby' : '#tutorial';
-  byId('guide').textContent = training ? 'ロビーへ →' : '操作ガイド';
-  for (const el of rooms) el.hidden = el !== room;
-  const cards = lists.get(room);
-  const selected = Math.max(0, cards.indexOf(target));
-  cards.forEach((item, i) => {
-    if (item.id) item.hidden = i !== selected;
-  });
-  all('.tabs a', room).forEach((a, i) =>
-    a.setAttribute('aria-current', String(i === selected)),
-  );
-  all('.rail a,.mast a').forEach((a) =>
-    a.setAttribute('aria-current', String(a.hash === '#' + room.id)),
-  );
-  document.querySelector('.back').hidden = ['tutorial', 'lobby'].includes(
-    room.id,
-  );
-  byId('place').textContent = room.dataset.room;
-  document.title =
-    room.querySelector('h1,h2').textContent + ' | Shunta Furukawa';
-  if (changed)
-    game?.enter(
-      room.id,
-      cards.map((x) => x.dataset.stop),
-      accent,
-    );
-  if (target?.matches('article')) game?.focus(selected);
-  if (!changed || location.hash) {
-    const heading =
-      room.querySelector('article:not([hidden]) h3,h1') ||
-      room.querySelector('h2');
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
+  if (room.id !== 'tutorial') save('visited', 'yes');
+  if (changed) {
+    clearTimeout(hintTimer);
+    const training = room.id === 'tutorial';
+    byId('skip-hud').hidden = !training;
+    byId('place').textContent = room.dataset.room;
+    const tip = byId('hint');
+    tip.hidden = !training;
+    if (training)
+      tip.textContent = matchMedia('(pointer:coarse)').matches
+        ? '左下のスティックでチップを拾おう'
+        : 'W A S D  ／  矢印キーでチップを拾おう';
+    loadRoom();
   }
-  pages.scrollTop = 0;
-  window.scrollTo(0, 0);
-  if (target?.matches('article') && matchMedia('(max-width:850px)').matches) {
-    room.querySelector('.tabs')?.scrollIntoView({ block: 'start' });
+  document.title = room.dataset.room + ' | Shunta Furukawa';
+  byId('receipt').hidden = true;
+  const fresh = receipt === key;
+  receipt = undefined;
+  if (key === 'menu') {
+    show(home, 'MENU', true);
+    return;
   }
+  if (key === 'inventory') {
+    renderBag();
+    show(target, 'INVENTORY');
+    return;
+  }
+  if (key === 'guide') {
+    show(byId('tutorial'), 'HOW TO PLAY');
+    return;
+  }
+  if (key === 'contact') {
+    show(target, 'CONTACT');
+    return;
+  }
+  if (article || key === 'profile') {
+    const item = catalog.get(key);
+    if (article?.closest('section').id !== 'playroom' && !bag.has(key)) {
+      byId('clue').textContent =
+        key === 'profile'
+          ? 'ロビーの中央にあるコンパスを調べよう。'
+          : article.closest('section').querySelector('h2').textContent +
+            'の部屋で、光る石を探そう。';
+      show(byId('locked'), 'LOCKED');
+      return;
+    }
+    if (item) {
+      byId('receipt').hidden = false;
+      byId('loot').textContent =
+        '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
+      byId('record').textContent = fresh
+        ? bag.persistent
+          ? 'セーブしました'
+          : '端末に保存できません。今回のみ有効です。'
+        : '';
+    }
+    const section = target.closest('section');
+    for (const card of all('article', section)) card.hidden = card !== target;
+    show(section, section.dataset.room);
+    return;
+  }
+  if (stage.hidden) {
+    if (room === home) show(home, 'LOBBY');
+    else searchRoom();
+  } else dismiss();
 }
 async function launch() {
-  if (game || loading || failed || readOnly) return;
+  if (loading || failed || readOnly) return;
+  if (game) {
+    loadRoom();
+    return;
+  }
+  stage.setAttribute('aria-busy', 'true');
+  byId('transit').hidden = false;
+  byId('transit').querySelector('strong').textContent = room.dataset.room;
   loading = true;
   try {
     const module = await import(stage.dataset.scene);
     game = await module.createStage(byId('viewport'), stage.dataset.model, {
       task,
       inspect,
+      hint,
       fail,
     });
-    game.enter(
-      room.id,
-      lists.get(room).map((c) => c.dataset.stop),
-      accent,
-    );
-    const index = lists
-      .get(room)
-      .findIndex((a) => a.id === location.hash.slice(1));
-    if (index >= 0) game.focus(index);
-    setMode();
+    loading = false;
+    loadRoom();
+    game.freeze(panel.open);
   } catch (e) {
     console.warn(e);
     fail();
@@ -181,9 +347,9 @@ async function launch() {
 function fail() {
   failed = true;
   byId('notice').hidden = false;
-  byId('notice').textContent = '3Dを表示できないため、読むモードで開きました。';
+  byId('notice').textContent = '3Dを表示できないため、軽量モードで開きました。';
   setMode();
-  if (room.id === 'tutorial') location.replace('#lobby');
+  route();
 }
 let accent;
 function applyTheme(color) {
@@ -211,65 +377,90 @@ function applyTheme(color) {
 }
 function init() {
   const theme = byId('theme');
-  theme.hidden = false;
-  const restore = () => applyTheme(currentColor());
-  restore();
-  window.addEventListener('pageshow', restore);
-  window.addEventListener('storage', restore);
+  function restore() {
+    bag.refresh();
+    updateItems();
+    applyTheme(bag.color);
+    game?.refreshItems();
+    if (panel.open || stage.hidden) route();
+  }
+  updateItems();
+  applyTheme(bag.color);
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) restore();
+  });
+  window.addEventListener('storage', (e) => {
+    if (!e.key || ['shunta-save-slots-v1', 'sf-rooms-color'].includes(e.key))
+      restore();
+  });
+  byId('slot').onchange = (e) => {
+    bag.select(e.target.selectedIndex);
+    restore();
+  };
+  byId('compass').onclick = () => collect('profile');
   function choose(color) {
     applyTheme(color);
-    byId('color-status').textContent = saveColor(color)
-      ? ''
-      : 'この画面だけに反映しました';
+    byId('color-status').textContent =
+      bag.persistent && saveColor(color) ? '' : 'この画面だけに反映しました';
   }
   byId('theme-color').onchange = (e) => choose(e.target.value);
   byId('reset-pink').onclick = () => choose(PINK);
-  document.addEventListener('pointerdown', (e) => {
+  document.addEventListener('click', (e) => {
     if (!theme.contains(e.target)) theme.open = false;
   });
-  const expand = byId('expand');
-  function wide(active) {
-    document.body.classList.toggle('wide', active);
-    expand.setAttribute('aria-pressed', String(active));
-    expand.textContent = active ? '本文を表示' : '広く見る';
-  }
-  expand.onclick = () => wide(!document.body.classList.contains('wide'));
+  byId('pause').onclick = menu;
+  byId('resume').onclick = resume;
+  byId('close-panel').onclick = resume;
+  panel.oncancel = (e) => {
+    e.preventDefault();
+    resume();
+  };
+  panel.onclick = (e) => {
+    if (e.target === panel) resume();
+  };
   window.addEventListener('keydown', (e) => {
+    if (
+      e.repeat ||
+      stage.hidden ||
+      panel.open ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
+      return;
     if (e.key === 'Escape') {
-      wide(false);
-      theme.open = false;
+      e.preventDefault();
+      menu();
+    }
+    if (e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      linkTo('inventory');
     }
   });
-  window.addEventListener('hashchange', () => wide(false));
+  pages.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a) {
+      e.preventDefault();
+      linkTo(a.hash.slice(1));
+    }
+  });
   const url = new URL(location.href);
   if (['A', 'B', 'C'].some((k) => url.searchParams.has(k))) {
     location.replace('/harbor/' + url.search + url.hash);
     return;
   }
-  for (const r of rooms) {
-    const entries = all('[data-stop]', r);
-    lists.set(r, entries);
-    if (!entries[0]?.dataset.tab) continue;
-    const tabs = document.createElement('nav');
-    tabs.className = 'tabs';
-    tabs.setAttribute(
-      'aria-label',
-      r.querySelector('h2').textContent + 'の項目',
-    );
-    for (const item of entries) {
-      const a = document.createElement('a');
-      a.href = '#' + item.id;
-      a.textContent = item.dataset.tab;
-      tabs.append(a);
-    }
-    entries[0].before(tabs);
-  }
-  reading.onclick = () => {
+  for (const r of rooms) lists.set(r, all('[data-stop]', r));
+  reading.onclick = byId('play').onclick = () => {
     readOnly = !readOnly;
     save('read', readOnly ? 'yes' : 'no');
+    history.replaceState(
+      null,
+      '',
+      '#' + (readOnly && room.id === 'tutorial' ? 'lobby' : room.id),
+    );
     setMode();
-    if (readOnly && room.id === 'tutorial') linkTo('lobby');
-    launch();
+    route();
+    if (!readOnly) launch();
   };
   byId('timeline').hidden = false;
   byId('timeline').onclick = () => {
@@ -288,8 +479,8 @@ function init() {
   if (!location.hash)
     history.replaceState(null, '', '#' + (readOnly ? 'lobby' : start));
   window.addEventListener('hashchange', route);
-  route();
   setMode();
+  route();
   launch();
 }
 // Single clock for note positions and scoring. Starting audio requires a tap.

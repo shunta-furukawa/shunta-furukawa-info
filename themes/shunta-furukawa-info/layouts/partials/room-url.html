@@ -1,0 +1,3 @@
+{{- $path := printf "js/rooms/%s.js" . -}}
+{{- $room := resources.Get $path | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- return $room.RelPermalink -}}

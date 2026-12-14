@@ -2,36 +2,75 @@
 {{ $data := hugo.Data.rooms }}
 {{ $scene := resources.Get "js/room-stage.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint }}
 {{ $model := resources.Get "models/explorer-a.glb" | fingerprint }}
-<header class="mast">
-  <a class="identity" href="#lobby"><img src="/images/world/avatar.png" alt="" width="48" height="48"><b>SHUNTA FURUKAWA<small>AD PLATFORM ENGINEER</small></b></a>
-  <details id="theme" hidden><summary aria-label="テーマカラーを変更" title="テーマカラー"></summary>
-    <div><label>テーマカラー <input id="theme-color" type="color" value="#ff3b8d"></label>
-    <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
-  </details>
-  <button id="reading" hidden>読むモード</button>
-  <a href="#contact">{{ partial "ui-icon.html" "send" }} 連絡する</a>
-</header>
-<nav class="rail" aria-label="部屋を選ぶ">
-  <a href="#lobby">{{ partial "ui-icon.html" "home" }} ロビー</a>
-  {{ range $i,$r := $data.rooms }}<a href="#{{ .id }}"><small>0{{ add 1 $i }}</small>{{ .title }}</a>{{ end }}
-</nav>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="edge">
+    <span id="panel-title"></span>
+    <button id="back-panel" hidden></button>
+    <button id="close-panel" aria-label="ゲームに戻る" autofocus>×</button>
+  </div>
+</dialog>
 <div class="layout">
+  <h1 class="visually-hidden">Shunta Furukawa の港町を探索</h1>
   <div id="stage" data-scene="{{ $scene.RelPermalink }}" data-model="{{ $model.RelPermalink }}" hidden>
+    <div id="transit" role="status" hidden><strong></strong><span>広場を読み込んでいます</span></div>
     <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。WASDまたは矢印キーで移動、ドラッグまたはQ・Eで視点変更、Shiftでダッシュ、スペースでジャンプ、Fで調べる"></div>
-    <div class="hud"><span id="place"></span><button id="expand" aria-pressed="false">広く見る</button><a id="guide" href="#tutorial">操作ガイド</a></div>
+    <div class="hud">
+      <span id="place"></span>
+      <a href="#lobby" id="skip-hud">スキップ →</a>
+      <button id="pause" aria-label="ゲームメニュー" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+    </div>
+    <div id="hint" role="status" hidden></div>
     <div class="pad">
       <div id="stick" aria-hidden="true"><i></i></div>
       <button data-key="run" aria-label="ダッシュ">{{ partial "ui-icon.html" "dash" }}</button>
       <button data-key="jump" aria-label="ジャンプ">{{ partial "ui-icon.html" "jump" }}</button>
-      <button id="inspect">調べる</button>
+      <button id="inspect" disabled>調べる</button>
     </div>
   </div>
-  <div id="pages">
+  <noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。<a href="mailto:{{ site.Params.contact_email }}">連絡先</a></noscript>
+  <div id="pages" hidden>
+    <div id="options" hidden>
+      <a class="bag-link" href="#inventory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6V3h6v3M4 11l8 3 8-3M12 12v4"/><rect x="4" y="6" width="16" height="15" rx="4"/></svg>
+        持ち物 <span id="count"></span> ›
+      </a>
+      <div id="save-line">
+        <label for="slot">セーブ</label>
+        <select id="slot" aria-label="セーブデータを切り替える"><option></option><option></option><option></option></select>
+        <small id="save-state" role="status"></small>
+      </div>
+      <button id="resume">ゲームを続ける</button>
+      <a href="#guide">操作方法</a>
+      <a href="#contact">連絡先</a>
+      <details id="theme"><summary>テーマカラー</summary>
+        <div><label>テーマカラー <input id="theme-color" type="color" value="#ff3b8d"></label>
+        <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
+      </details>
+      <button id="reading">軽量モード</button>
+    </div>
+    <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#inventory">持ち物</a><a href="#lobby">ロビー</a></div>
+    <section id="inventory" data-room="INVENTORY">
+      <div class="total"><h2>持ち物</h2><strong id="progress"></strong></div>
+      <progress id="meter" aria-label="収集状況"></progress>
+      <p id="tip"></p>
+      <ol id="items"></ol>
+    </section>
+    <section id="locked" data-room="LOCKED">
+      <p class="kicker">未取得</p><h2>？？？</h2>
+      <p id="clue"></p>
+    </section>
+    <section id="search" data-room="SEARCH">
+      <h2 id="search-title"></h2>
+      <div id="spots"></div>
+    </section>
+    <div id="receipt" hidden><strong id="loot"></strong><small id="record"></small></div>
     <p id="notice" role="status" hidden></p>
-    <section id="tutorial" data-room="TUTORIAL">
+    <section data-src="{{ partial "room-url.html" "tutorial" }}" id="tutorial" data-room="TUTORIAL">
       <p class="kicker">00　 /　 HOW TO PLAY</p>
       <h2>まずは、歩いてみよう。</h2>
-      <p>正面のチップを拾って、ロビーの扉へ。左下のスティックで移動、画面のドラッグで視点を変えられます。</p>
+      <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。門をタップすると部屋へ移動できます。</p>
+      <p>ロビーのコンパスや各部屋の光る石に近づき、「拾う」か F キーで入手。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
+      <p>画面をドラッグして周囲を見渡せます。</p>
       <ol id="steps">
         <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
         <li data-task="look">視点を変える <kbd>ドラッグ / Q E</kbd></li>
@@ -40,25 +79,30 @@
         <li data-task="chip">チップに重なって拾う</li>
         <li data-task="door">扉の前で「入る」 <kbd>F</kbd></li>
       </ol>
-      <a class="primary" id="skip" href="#lobby">スキップしてロビーへ →</a>
+      <a class="text" id="skip" href="#lobby">ロビーへ →</a>
     </section>
-    <section id="lobby" data-room="LOBBY">
-      <p class="kicker">LOBBY　 /　 TOKYO, JAPAN</p>
-      <h1>Shunta Furukawa</h1>
+    <section id="profile" data-room="PROFILE" data-tab="プロフィール">
+      <p class="kicker">PROFILE　 /　 TOKYO, JAPAN</p>
+      <h2>Shunta Furukawa</h2>
       <p>ABEMAで広告配信基盤のバックエンドを開発しています。モバイルゲームの画面設計から、ライブ配信を支えるシステムの設計・運用まで携わってきました。</p>
+    </section>
+    {{ $terminal := resources.Get "models/lobby.glb" | fingerprint }}
+    <section data-src="{{ partial "room-url.html" "lobby" }}" data-model="{{ $terminal.RelPermalink }}" id="lobby" data-room="LOBBY">
+      <button id="compass" class="row" hidden>中央のコンパスを調べる</button>
+      <p class="kicker" id="travel">移動先を選ぶ</p>
       <div class="directory">
       {{ range $i,$r := $data.rooms }}
         <a data-stop="{{ .en }}" href="#{{ .id }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><span>{{ .hint }}</span><b>↗</b></a>
       {{ end }}
       </div>
-      <a class="text" href="#contact">お問い合わせ →</a>
+      <a class="text" id="return-lobby" href="#lobby">ロビーへ戻る →</a>
     </section>
     {{ range $i,$room := $data.rooms }}
-    <section id="{{ .id }}" data-room="{{ .en }}">
+    <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}">
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}
-      <p>2009年からの仕事と学び。年代を選ぶと、その頃の担当や作品を読めます。</p>
+
       {{ range $data.eras }}
         {{ $era := . }}{{ $story := index hugo.Data.stories (printf "_%s" .id) }}
         <article id="career-{{ .id }}" data-stop="{{ substr .id 0 4 }} · {{ .label }}" data-tab="{{ .label }}">
@@ -85,7 +129,7 @@
         </article>
       {{ end }}
       {{ else if eq .id "skills" }}
-      <p>分野を選ぶと、使い道と経験年数の目安、その分野に関わる仕事が見られます。</p>
+
       {{ range $weight := seq (len hugo.Data.skills) }}{{ range $key,$group := hugo.Data.skills }}{{ if eq .weight $weight }}
         <article id="skills-{{ $key }}" data-stop="{{ .category }}" data-tab="{{ .category }}">
           <h3>{{ .category }}</h3>
@@ -133,7 +177,7 @@
       <a data-stop="MAIL" class="row" href="mailto:{{ site.Params.contact_email }}">{{ site.Params.contact_email }} ↗</a>
       <a data-stop="LINKEDIN" class="row" href="{{ site.Params.social.linkedin }}">LinkedIn ↗</a><a data-stop="X" class="row" href="{{ site.Params.social.x }}">X ↗</a>
     </section>
-    <a class="back" href="#lobby">← ロビーに戻る</a>
+
   </div>
 </div>
 {{ end }}
