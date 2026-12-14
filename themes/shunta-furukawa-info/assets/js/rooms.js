@@ -1,0 +1,570 @@
+import { createBag } from './room-bag.js';
+import { souvenirs } from './room-items.js';
+import { PINK, saveColor } from './avatar-theme.js';
+const byId = (id) => document.getElementById(id);
+const all = (selector, root = document) =>
+  Array.from(root.querySelectorAll(selector));
+const rooms = all('[data-room]');
+const stage = byId('stage'),
+  reading = byId('reading'),
+  pages = byId('pages');
+const aliases = {
+  about: 'profile',
+  map: 'lobby',
+  contents: 'lobby',
+  signal: 'lobby',
+  top: 'lobby',
+  work: 'works',
+  reliability: 'works',
+  connect: 'feed',
+  next: 'feed',
+  help: 'tutorial',
+};
+const legacy = [
+  'ending',
+  'settings',
+  'philosophy',
+  'experience',
+  'context',
+  'connection',
+  'knowledge',
+];
+const get = (k) => {
+  try {
+    return localStorage.getItem('sf-rooms-' + k);
+  } catch {
+    return null;
+  }
+};
+function save(k, value) {
+  try {
+    localStorage.setItem('sf-rooms-' + k, value);
+  } catch {}
+}
+const start = get('visited') ? 'lobby' : 'tutorial';
+let room,
+  game,
+  loading = false,
+  readOnly = get('read') === 'yes',
+  failed = false;
+const done = new Set();
+const lists = new Map();
+function task(key) {
+  if (room?.id !== 'tutorial' || !key || done.has(key)) return;
+  done.add(key);
+  if (key === 'chip')
+    byId('hint').textContent = '扉の前で「入る」か、門をタップ';
+  const li = document.querySelector('[data-task="' + key + '"]');
+  if (li) {
+    li.classList.add('done');
+    li.setAttribute('aria-label', li.innerText + ' 完了');
+  }
+}
+
+const panel = byId('panel');
+const home = byId('lobby');
+const bag = createBag(() => localStorage);
+const catalog = new Map(souvenirs.map((item) => [item.id, item]));
+const locked = (el) => el.dataset.locked === 'true';
+let receipt, hintTimer;
+function hint(text) {
+  clearTimeout(hintTimer);
+  const el = byId('hint');
+  el.textContent = text;
+  el.hidden = false;
+  hintTimer = setTimeout(() => {
+    el.hidden = true;
+  }, 5000);
+}
+function updateItems() {
+  for (const item of souvenirs)
+    byId(item.id).dataset.locked = String(!bag.has(item.id));
+  for (const a of all('.links a[href^="#"]'))
+    a.hidden = !bag.has(a.hash.slice(1));
+  for (const group of all('.links')) {
+    const title = group.previousElementSibling;
+    if (title?.matches('h4'))
+      title.hidden = !group.querySelector('a:not([hidden])');
+  }
+  const count = bag.count(),
+    progress = count + ' / ' + souvenirs.length;
+  byId('count').textContent = byId('progress').textContent = progress;
+  byId('meter').max = souvenirs.length;
+  byId('meter').value = count;
+  const select = byId('slot');
+  Array.from(select.options).forEach((option, i) => {
+    option.textContent = 'FILE ' + (i + 1) + '　◆ ' + bag.count(i);
+  });
+  select.selectedIndex = bag.active;
+  byId('save-state').textContent = bag.persistent
+    ? 'この端末に自動保存'
+    : 'この画面でのみ有効';
+}
+function renderBag() {
+  byId('tip').textContent = bag.count()
+    ? '持ち物を選んで記録を読み返そう。'
+    : 'まずはロビーの中央にあるコンパスを調べてみよう。';
+  const collected = [],
+    missing = [];
+  souvenirs.forEach(({ id, name }, i) => {
+    const item = byId(id),
+      owned = bag.has(id);
+    const location =
+      id === 'profile'
+        ? 'ロビー'
+        : item.closest('section').querySelector('h2').textContent;
+    const row = document.createElement('li');
+    const entry = document.createElement(owned ? 'a' : 'button');
+    if (owned) entry.href = '#' + id;
+    else entry.disabled = true;
+    const serial = document.createElement('small'),
+      text = document.createElement('strong'),
+      meta = document.createElement('span');
+    serial.textContent = String(i + 1).padStart(2, '0');
+    text.textContent = owned ? name : '？？？';
+    meta.textContent = owned ? item.dataset.tab + '　›' : location;
+    entry.append(serial, text, meta);
+    row.append(entry);
+    (owned ? collected : missing).push(row);
+  });
+  // Group acquired entries at the top without changing their collection numbers.
+  byId('items').replaceChildren(...collected, ...missing);
+}
+function setMode() {
+  stage.hidden = readOnly || failed;
+  document.body.classList.toggle('reading', stage.hidden);
+  byId('reader').hidden = !stage.hidden;
+  byId('play').hidden = failed;
+  byId('reading').hidden = byId('resume').hidden = stage.hidden;
+  if (stage.hidden) {
+    game?.leave();
+    panel.close();
+    document.querySelector('.layout').append(pages);
+  } else panel.append(pages);
+  pages.hidden = false;
+}
+function linkTo(id) {
+  if (location.hash === '#' + id) route();
+  else location.hash = id;
+}
+function collect(id) {
+  if (bag.collect(id, accent)) {
+    receipt = id;
+    updateItems();
+    game?.refreshItems();
+  }
+  linkTo(id);
+}
+function inspect(index) {
+  if (index === -1) {
+    collect('profile');
+    return;
+  }
+  if (index === -2) {
+    linkTo('lobby');
+    return;
+  }
+  if (room.id === 'tutorial') {
+    task('door');
+    linkTo('lobby');
+    return;
+  }
+  const item = lists.get(room)[index];
+  if (!item) return;
+  if (item.id && catalog.has(item.id)) collect(item.id);
+  else linkTo(item.id || item.hash.slice(1));
+}
+function dismiss() {
+  panel.close();
+  byId('theme').open = false;
+  game?.freeze(false);
+  byId('viewport').focus({ preventScroll: true });
+}
+function resume() {
+  stopBeat();
+  history.replaceState(null, '', '#' + room.id);
+  dismiss();
+}
+function show(section, title, paused = false) {
+  for (const el of rooms) el.hidden = el !== section;
+  byId('options').hidden = !paused;
+  byId('return-lobby').hidden = room === home;
+  byId('skip').hidden = room === home;
+  byId('compass').hidden = !stage.hidden || paused;
+  const back = byId('back-panel');
+  back.hidden = paused || stage.hidden;
+  const toBag = section.id === 'locked' || !byId('receipt').hidden;
+  back.textContent = toBag ? '← 持ち物' : '← メニュー';
+  back.onclick = () => linkTo(toBag ? 'inventory' : 'menu');
+  if (stage.hidden) {
+    window.scrollTo(0, 0);
+    return;
+  }
+  game?.freeze(true);
+  byId('panel-title').textContent = title;
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+  byId('close-panel').focus({ preventScroll: true });
+}
+function menu() {
+  if (!stage.hidden && !panel.open) linkTo('menu');
+}
+function loadRoom() {
+  if (game && !stage.hidden) game.enter(room, lists.get(room), accent);
+}
+// In low-power mode each numbered spot still takes a deliberate search.
+function searchRoom() {
+  byId('search-title').textContent = room.querySelector('h2').textContent;
+  byId('spots').replaceChildren(
+    ...lists.get(room).map((item, i) => {
+      const button = document.createElement('button');
+      button.className = 'row';
+      button.textContent = locked(item)
+        ? '◆　' + String(i + 1).padStart(2, '0') + '　？？？ を拾う'
+        : item.dataset.tab + ' →';
+      button.onclick = () => inspect(i);
+      return button;
+    }),
+  );
+  show(byId('search'), room.dataset.room);
+}
+function route() {
+  let key = location.hash.slice(1) || start;
+  if (legacy.includes(key)) {
+    location.replace('/harbor/' + location.hash);
+    return;
+  }
+  if (/^career-\d{4}$/.test(key))
+    key =
+      all('#career article').find((a) => a.id.startsWith(key))?.id || 'career';
+  if (Object.hasOwn(aliases, key)) key = aliases[key];
+  if (key === 'tutorial' && stage.hidden) key = 'lobby';
+  stopBeat();
+  const target = byId(key);
+  const article = target?.matches('article[data-stop]') ? target : null;
+  const overlay =
+    article ||
+    ['contact', 'profile', 'guide', 'menu', 'inventory'].includes(key);
+  const next = overlay
+    ? room || article?.closest('section') || home
+    : target?.matches('section[data-src]')
+      ? target
+      : home;
+  const changed = room !== next;
+  room = next;
+  if (room.id !== 'tutorial') save('visited', 'yes');
+  if (changed) {
+    clearTimeout(hintTimer);
+    const training = room.id === 'tutorial';
+    byId('skip-hud').hidden = !training;
+    byId('place').textContent = room.dataset.room;
+    const tip = byId('hint');
+    tip.hidden = !training;
+    if (training)
+      tip.textContent = matchMedia('(pointer:coarse)').matches
+        ? '左下のスティックでチップを拾おう'
+        : 'W A S D  ／  矢印キーでチップを拾おう';
+    loadRoom();
+  }
+  document.title = room.dataset.room + ' | Shunta Furukawa';
+  byId('receipt').hidden = true;
+  const fresh = receipt === key;
+  receipt = undefined;
+  if (key === 'menu') {
+    show(home, 'MENU', true);
+    return;
+  }
+  if (key === 'inventory') {
+    renderBag();
+    show(target, 'INVENTORY');
+    return;
+  }
+  if (key === 'guide') {
+    show(byId('tutorial'), 'HOW TO PLAY');
+    return;
+  }
+  if (key === 'contact') {
+    show(target, 'CONTACT');
+    return;
+  }
+  if (article || key === 'profile') {
+    const item = catalog.get(key);
+    if (article?.closest('section').id !== 'playroom' && !bag.has(key)) {
+      byId('clue').textContent =
+        key === 'profile'
+          ? 'ロビーの中央にあるコンパスを調べよう。'
+          : article.closest('section').querySelector('h2').textContent +
+            'の部屋で、光る石を探そう。';
+      show(byId('locked'), 'LOCKED');
+      return;
+    }
+    if (item) {
+      byId('receipt').hidden = false;
+      byId('loot').textContent =
+        '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
+      byId('record').textContent = fresh
+        ? bag.persistent
+          ? 'セーブしました'
+          : '端末に保存できません。今回のみ有効です。'
+        : '';
+    }
+    const section = target.closest('section');
+    for (const card of all('article', section)) card.hidden = card !== target;
+    show(section, section.dataset.room);
+    return;
+  }
+  if (stage.hidden) {
+    if (room === home) show(home, 'LOBBY');
+    else searchRoom();
+  } else dismiss();
+}
+async function launch() {
+  if (loading || failed || readOnly) return;
+  if (game) {
+    loadRoom();
+    return;
+  }
+  stage.setAttribute('aria-busy', 'true');
+  byId('transit').hidden = false;
+  byId('transit').querySelector('strong').textContent = room.dataset.room;
+  loading = true;
+  try {
+    const module = await import(stage.dataset.scene);
+    game = await module.createStage(byId('viewport'), stage.dataset.model, {
+      task,
+      inspect,
+      hint,
+      fail,
+    });
+    loading = false;
+    loadRoom();
+    game.freeze(panel.open);
+  } catch (e) {
+    console.warn(e);
+    fail();
+  }
+}
+function fail() {
+  failed = true;
+  byId('notice').hidden = false;
+  byId('notice').textContent = '3Dを表示できないため、軽量モードで開きました。';
+  setMode();
+  route();
+}
+let accent;
+function applyTheme(color) {
+  if (color === accent) return;
+  accent = color;
+  byId('theme-color').value = color;
+  const [r, g, b] = color
+    .slice(1)
+    .match(/../g)
+    .map((v) => {
+      const s = parseInt(v, 16) / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty(
+    '--ink',
+    luma > 0.18 ? '#09090d' : 'white',
+  );
+  document.documentElement.style.setProperty(
+    '--label',
+    luma < 0.19 ? 'color-mix(in srgb,var(--accent) 55%,white)' : color,
+  );
+  game?.setColor(color);
+}
+function init() {
+  const theme = byId('theme');
+  function restore() {
+    bag.refresh();
+    updateItems();
+    applyTheme(bag.color);
+    game?.refreshItems();
+    if (panel.open || stage.hidden) route();
+  }
+  updateItems();
+  applyTheme(bag.color);
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) restore();
+  });
+  window.addEventListener('storage', (e) => {
+    if (!e.key || ['shunta-save-slots-v1', 'sf-rooms-color'].includes(e.key))
+      restore();
+  });
+  byId('slot').onchange = (e) => {
+    bag.select(e.target.selectedIndex);
+    restore();
+  };
+  byId('compass').onclick = () => collect('profile');
+  function choose(color) {
+    applyTheme(color);
+    byId('color-status').textContent =
+      bag.persistent && saveColor(color) ? '' : 'この画面だけに反映しました';
+  }
+  byId('theme-color').onchange = (e) => choose(e.target.value);
+  byId('reset-pink').onclick = () => choose(PINK);
+  document.addEventListener('click', (e) => {
+    if (!theme.contains(e.target)) theme.open = false;
+  });
+  byId('pause').onclick = menu;
+  byId('resume').onclick = resume;
+  byId('close-panel').onclick = resume;
+  panel.oncancel = (e) => {
+    e.preventDefault();
+    resume();
+  };
+  panel.onclick = (e) => {
+    if (e.target === panel) resume();
+  };
+  window.addEventListener('keydown', (e) => {
+    if (
+      e.repeat ||
+      stage.hidden ||
+      panel.open ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
+      return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      menu();
+    }
+    if (e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      linkTo('inventory');
+    }
+  });
+  pages.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a) {
+      e.preventDefault();
+      linkTo(a.hash.slice(1));
+    }
+  });
+  const url = new URL(location.href);
+  if (['A', 'B', 'C'].some((k) => url.searchParams.has(k))) {
+    location.replace('/harbor/' + url.search + url.hash);
+    return;
+  }
+  for (const r of rooms) lists.set(r, all('[data-stop]', r));
+  reading.onclick = byId('play').onclick = () => {
+    readOnly = !readOnly;
+    save('read', readOnly ? 'yes' : 'no');
+    history.replaceState(
+      null,
+      '',
+      '#' + (readOnly && room.id === 'tutorial' ? 'lobby' : room.id),
+    );
+    setMode();
+    route();
+    if (!readOnly) launch();
+  };
+  byId('timeline').hidden = false;
+  byId('timeline').onclick = () => {
+    byId('timeline').hidden = true;
+    const link = byId('feed-x').querySelector('a').cloneNode(true);
+    link.className = 'twitter-timeline';
+    link.dataset.height = '430';
+    link.dataset.theme = 'dark';
+    const script = document.createElement('script');
+    script.src = 'https://platform.twitter.com/widgets.js';
+    script.async = true;
+    byId('tweets').append(link, script);
+  };
+  byId('beat').hidden = false;
+  document.body.classList.add('enhanced');
+  if (!location.hash)
+    history.replaceState(null, '', '#' + (readOnly ? 'lobby' : start));
+  window.addEventListener('hashchange', route);
+  setMode();
+  route();
+  launch();
+}
+// Single clock for note positions and scoring. Starting audio requires a tap.
+const hit = byId('hit'),
+  lane = byId('lane'),
+  score = byId('score');
+let raf = 0,
+  begin = 0,
+  notes = [],
+  points = 0,
+  audio;
+function stopBeat() {
+  cancelAnimationFrame(raf);
+  raf = 0;
+  lane.replaceChildren();
+  hit.textContent = 'スタート';
+  score.textContent = '';
+}
+function tick(now) {
+  for (const n of notes) {
+    const delta = n.at - now;
+    n.el.style.left = 24 + delta / 16 + '%';
+    if (delta <= 0 && !n.played) {
+      n.played = true;
+      if (audio?.state === 'running') {
+        const tone = audio.createOscillator(),
+          gain = audio.createGain();
+        gain.gain.setValueAtTime(0.09, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          audio.currentTime + 0.11,
+        );
+        tone.frequency.value = n.idx % 4 === 0 ? 880 : 540;
+        tone.connect(gain).connect(audio.destination);
+        tone.start();
+        tone.stop(audio.currentTime + 0.12);
+      }
+    }
+  }
+  if (now > begin + 11 * 600 + 320) {
+    stopBeat();
+    score.textContent = points + ' / 12　もう一度遊べます';
+    return;
+  }
+  raf = requestAnimationFrame(tick);
+}
+hit.onclick = () => {
+  const now = performance.now();
+  if (!raf) {
+    try {
+      audio ??= new AudioContext();
+      audio.resume().catch(() => {});
+    } catch {}
+    begin = now + 1100;
+    points = 0;
+    notes = Array.from({ length: 12 }, (_, idx) => ({
+      idx,
+      at: begin + 600 * idx,
+      el: lane.appendChild(document.createElement('i')),
+    }));
+    hit.textContent = 'タップ！';
+    score.textContent = '0 / 12';
+    tick(now);
+    return;
+  }
+  const n = notes.find((n) => !n.hit && Math.abs(n.at - now) <= 145);
+  if (n) {
+    n.hit = true;
+    n.el.hidden = true;
+    points++;
+  }
+  score.textContent = (n ? 'HIT！' : 'もう少し！') + '　' + points + ' / 12';
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopBeat();
+});
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.key === ' ' && raf && !e.target.closest?.('a,button,summary,input')) {
+      e.preventDefault();
+      if (!e.repeat) hit.click();
+    }
+  },
+  true,
+);
+init();

@@ -1,0 +1,244 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { itemIds } from '../themes/shunta-furukawa-info/assets/js/room-items.js';
+
+const url = process.env.ROOMS_TEST_URL;
+test(
+  'explore, collect, save and read in the built portfolio',
+  { skip: !url },
+  async (t) => {
+    const require = createRequire(import.meta.url);
+    const { chromium } = require('playwright-core');
+    const binary = (await import(require.resolve('@sparticuz/chromium')))
+      .default;
+    const browser = await chromium.launch({
+      args: [...binary.args, '--enable-unsafe-swiftshader'],
+      executablePath: await binary.executablePath(),
+    });
+    t.after(() => browser.close());
+    const phone = { width: 390, height: 844 };
+    const desktop = { width: 1360, height: 850 };
+    const p = await browser.newPage({ viewport: phone, hasTouch: true });
+    const errors = [],
+      requests = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      requests.push(u.pathname);
+      return u.origin === new URL(url).origin
+        ? route.continue()
+        : route.abort();
+    });
+    const shot = async (name) => {
+      if (process.env.ROOM_SHOTS)
+        await p.screenshot({ path: process.env.ROOM_SHOTS + name + '.png' });
+    };
+    const loaded = (id) =>
+      p.waitForSelector('#stage[data-loaded="' + id + '"]');
+    const visit = (id) =>
+      p.evaluate((key) => {
+        location.hash = key;
+      }, id);
+    const accent = () =>
+      p.evaluate(() =>
+        getComputedStyle(document.body).getPropertyValue('--accent').trim(),
+      );
+    const saved = () =>
+      p.evaluate(() =>
+        JSON.parse(localStorage.getItem('shunta-save-slots-v1')),
+      );
+    const run = async () => {
+      await p.keyboard.down('Shift');
+      await p.keyboard.down('ArrowUp');
+      await p.waitForSelector('#inspect:enabled');
+      await p.keyboard.up('ArrowUp');
+      await p.keyboard.up('Shift');
+    };
+    const task = (key) =>
+      p.waitForSelector('[data-task="' + key + '"].done', {
+        state: 'attached',
+      });
+    await p.goto(url);
+    await loaded('tutorial');
+    await shot('tutorial390');
+    assert.deepEqual(
+      await p
+        .locator('#profile,article[data-stop]:not([id^="playroom-"])')
+        .evaluateAll((nodes) => nodes.map((n) => n.id).sort()),
+      [...itemIds].sort(),
+    );
+    assert.equal(
+      requests.some((r) => r.includes('/lobby.')),
+      false,
+    );
+    assert.equal(await accent(), '#ff3b8d');
+    assert.equal(await p.locator('nav,.rail,aside').count(), 0);
+    assert.deepEqual(await p.locator('#viewport').boundingBox(), {
+      x: 0,
+      y: 0,
+      ...phone,
+    });
+    await p.mouse.move(160, 320);
+    await p.mouse.down();
+    await p.mouse.move(220, 300);
+    await task('look');
+    await p.mouse.move(160, 320);
+    await p.mouse.up();
+    const stick = await p.locator('#stick').boundingBox();
+    await p.mouse.move(
+      stick.x + stick.width / 2,
+      stick.y + stick.height * 0.25,
+    );
+    await p.mouse.down();
+    await task('move');
+    await p.mouse.up();
+    await run();
+    await task('chip');
+    await p.keyboard.press('f');
+    await loaded('lobby');
+    await shot('lobby390');
+    assert(requests.some((r) => r.includes('/lobby.') && r.endsWith('.glb')));
+    await p.setViewportSize(desktop);
+    await p.waitForFunction(
+      () => document.querySelector('canvas').width === 1360,
+    );
+    await shot('lobby1360');
+    await p.tap('#pause');
+    await p.tap('.bag-link');
+    await p.waitForSelector('#items button:disabled');
+    assert.equal(
+      await p.locator('#items button:disabled').count(),
+      itemIds.length,
+    );
+    assert.equal(await p.locator('#items a').count(), 0);
+    assert.equal(
+      await p.locator('#items strong').first().textContent(),
+      '？？？',
+    );
+    await visit('works-live');
+    await p.waitForSelector('#locked:visible');
+    assert.equal(await p.locator('article:visible').count(), 0);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('dialog:not([open])', { state: 'attached' });
+    await loaded('lobby');
+    await run();
+    await p.tap('#inspect');
+    await p.waitForSelector('#profile:visible');
+    await p.tap('#close-panel');
+    await p.tap('#pause');
+    await p.tap('#theme summary');
+    await p.locator('#theme-color').fill('#42ccff');
+    await p.locator('#theme-color').dispatchEvent('change');
+    assert.equal(await accent(), '#42ccff');
+    await p.tap('#reset-pink');
+    await p.tap('.directory [href="#works"]');
+    await loaded('works');
+    await shot('works1360');
+    // Tapping the distant object cannot grant an item.
+    await p.touchscreen.tap(680, 250);
+    await p.waitForTimeout(150);
+    assert.deepEqual((await saved()).slots[0].souvenirs, ['profile']);
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+    await run();
+    assert.equal(await p.locator('#inspect').textContent(), '拾う');
+    await p.keyboard.press('f');
+    await p.waitForSelector('#works-live:visible');
+    assert.match(await p.locator('#loot').textContent(), /手に入れた/);
+    assert.equal(await p.locator('#works-live .links a:visible').count(), 0);
+    assert.deepEqual((await saved()).slots[0].souvenirs, [
+      'profile',
+      'works-live',
+    ]);
+    await shot('receipt');
+    await p.tap('#back-panel');
+    await p.waitForSelector('#inventory:visible');
+    await p.tap('#back-panel');
+    await p.waitForSelector('#slot:visible');
+    await p.tap('#close-panel');
+    await p.waitForSelector('#inspect:enabled');
+    assert.equal(await p.locator('#inspect').textContent(), '読む');
+    await p.keyboard.press('i');
+    await p.waitForSelector('#items a:visible');
+    await shot('inventory');
+    await p.reload();
+    await loaded('lobby');
+    await p.tap('#items a[href="#works-live"]');
+    await p.waitForSelector('#works-live:visible');
+    assert.doesNotMatch(await p.locator('#loot').textContent(), /手に入れた/);
+    await p.tap('#close-panel');
+    await loaded('lobby');
+    await p.tap('#pause');
+    await p.selectOption('#slot', { index: 1 });
+    assert.equal((await saved()).active, 1);
+    await p.tap('.bag-link');
+    await p.waitForSelector('#inventory:visible');
+    assert.equal(await p.locator('#items a').count(), 0);
+    await visit('menu');
+    await p.selectOption('#slot', { index: 0 });
+    assert.equal(
+      await p.locator('#count').textContent(),
+      '2 / ' + itemIds.length,
+    );
+    await p.setViewportSize(phone);
+    await p.tap('.directory [href="#skills"]');
+    await loaded('skills');
+    await shot('skills390');
+    await p.tap('#pause');
+    await p.tap('.bag-link');
+    await p.waitForSelector('#inventory:visible');
+    await shot('inventory390');
+    assert(
+      await p
+        .locator('#panel')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    await p.tap('#items a[href="#works-live"]');
+    await p.waitForSelector('#works-live:visible');
+    await p.tap('#close-panel');
+    await loaded('skills');
+    for (const id of ['career', 'feed', 'playroom']) {
+      await visit(id);
+      await loaded(id);
+    }
+    await p.tap('#pause');
+    await p.tap('#reading');
+    await p.waitForSelector('#spots button');
+    requests.length = 0;
+    await p.reload();
+    await p.waitForSelector('body.reading');
+    assert(
+      !requests.some((r) => r.endsWith('.glb') || r.includes('room-stage')),
+    );
+    await p.locator('#spots button').first().tap();
+    await p.tap('#hit');
+    assert.equal(await p.locator('#lane i').count(), 12);
+    await p.tap('#playroom a[href="#contact"]');
+    await p.waitForSelector('#contact a[href^="mailto:"]:visible');
+    assert.equal(await p.locator('#lane i').count(), 0);
+    await visit('skills');
+    await p.locator('#spots button').first().tap();
+    await p.waitForSelector('#skills-backend:visible');
+    await p.tap('#skills-backend a[href="#works-live"]');
+    await p.waitForSelector('#works-live:visible');
+    assert(!requests.includes('/widgets.js'));
+    await p.evaluate(() => localStorage.clear());
+    await p.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (k, ...args) {
+        return k.startsWith('webgl') ? null : get.call(this, k, ...args);
+      };
+    });
+    await p.goto(url + '?fallback#career-201811');
+    await p.waitForSelector('#notice:visible');
+    await p.waitForSelector('#locked:visible');
+    assert.equal(await p.locator('#career-201811:visible').count(), 0);
+    await visit('career');
+    await p.locator('#spots button').last().tap();
+    await p.waitForSelector('#career-201811:visible');
+    await p.goto(url + '?A=example');
+    await p.waitForURL('**/harbor/**');
+    assert(await p.locator('script[src*="avatar-world"]').count());
+    assert.deepEqual(errors, []);
+  },
+);
