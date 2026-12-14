@@ -1,3 +1,4 @@
+import { PINK, currentColor, saveColor } from './avatar-theme.js';
 const byId = (id) => document.getElementById(id);
 const all = (selector, root = document) =>
   Array.from(root.querySelectorAll(selector));
@@ -59,6 +60,8 @@ function task(key) {
 }
 function setMode() {
   stage.hidden = readOnly || failed;
+  if (stage.hidden && document.body.classList.contains('wide'))
+    byId('expand').click();
   document.body.classList.toggle('reading', stage.hidden);
   reading.textContent = readOnly ? '3Dで遊ぶ' : '読むモード';
   reading.hidden = failed;
@@ -69,6 +72,12 @@ function linkTo(id) {
   else location.hash = id;
 }
 function inspect(index) {
+  if (
+    document.body.classList.contains('wide') &&
+    room.id !== 'lobby' &&
+    room.id !== 'tutorial'
+  )
+    byId('expand').click();
   if (room.id === 'tutorial') {
     task('door');
     linkTo('lobby');
@@ -121,8 +130,6 @@ function route() {
   document.querySelector('.back').hidden = ['tutorial', 'lobby'].includes(
     room.id,
   );
-  const tint = room.style.getPropertyValue('--tint') || '#ff518f';
-  document.body.style.setProperty('--accent', tint);
   byId('place').textContent = room.dataset.room;
   document.title =
     room.querySelector('h1,h2').textContent + ' | Shunta Furukawa';
@@ -130,7 +137,7 @@ function route() {
     game?.enter(
       room.id,
       cards.map((x) => x.dataset.stop),
-      tint,
+      accent,
     );
   if (target?.matches('article')) game?.focus(selected);
   if (!changed || location.hash) {
@@ -159,7 +166,7 @@ async function launch() {
     game.enter(
       room.id,
       lists.get(room).map((c) => c.dataset.stop),
-      getComputedStyle(document.body).getPropertyValue('--accent').trim(),
+      accent,
     );
     const index = lists
       .get(room)
@@ -178,7 +185,62 @@ function fail() {
   setMode();
   if (room.id === 'tutorial') location.replace('#lobby');
 }
+let accent;
+function applyTheme(color) {
+  if (color === accent) return;
+  accent = color;
+  byId('theme-color').value = color;
+  const [r, g, b] = color
+    .slice(1)
+    .match(/../g)
+    .map((v) => {
+      const s = parseInt(v, 16) / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty(
+    '--ink',
+    luma > 0.18 ? '#09090d' : 'white',
+  );
+  document.documentElement.style.setProperty(
+    '--label',
+    luma < 0.19 ? 'color-mix(in srgb,var(--accent) 55%,white)' : color,
+  );
+  game?.setColor(color);
+}
 function init() {
+  const theme = byId('theme');
+  theme.hidden = false;
+  const restore = () => applyTheme(currentColor());
+  restore();
+  window.addEventListener('pageshow', restore);
+  window.addEventListener('storage', restore);
+  function choose(color) {
+    applyTheme(color);
+    byId('color-status').textContent = saveColor(color)
+      ? ''
+      : 'この画面だけに反映しました';
+  }
+  byId('theme-color').onchange = (e) => choose(e.target.value);
+  byId('reset-pink').onclick = () => choose(PINK);
+  document.addEventListener('pointerdown', (e) => {
+    if (!theme.contains(e.target)) theme.open = false;
+  });
+  const expand = byId('expand');
+  function wide(active) {
+    document.body.classList.toggle('wide', active);
+    expand.setAttribute('aria-pressed', String(active));
+    expand.textContent = active ? '本文を表示' : '広く見る';
+  }
+  expand.onclick = () => wide(!document.body.classList.contains('wide'));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      wide(false);
+      theme.open = false;
+    }
+  });
+  window.addEventListener('hashchange', () => wide(false));
   const url = new URL(location.href);
   if (['A', 'B', 'C'].some((k) => url.searchParams.has(k))) {
     location.replace('/harbor/' + url.search + url.hash);

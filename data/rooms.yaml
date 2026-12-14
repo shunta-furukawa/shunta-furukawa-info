@@ -1,9 +1,9 @@
 rooms:
-  - { id: career, en: CAREER, title: 経歴, hint: 仕事と学びの歩み, color: '#70e3d4' }
-  - { id: works, en: WORKS, title: 作品・実績, hint: 作ったものと担当範囲, color: '#ff9b73' }
-  - { id: skills, en: SKILLS, title: スキル, hint: 技術とその使い道, color: '#a0bbff' }
-  - { id: feed, en: FEED, title: 日々の発信, hint: つぶやきと技術記事, color: '#f3d875' }
-  - { id: playroom, en: PLAYROOM, title: 遊びの部屋, hint: リズムゲームと港町, color: '#fc8eda' }
+  - { id: career, en: CAREER, title: 経歴, hint: 仕事と学びの歩み }
+  - { id: works, en: WORKS, title: 作品・実績, hint: 作ったものと担当範囲 }
+  - { id: skills, en: SKILLS, title: スキル, hint: 技術とその使い道 }
+  - { id: feed, en: FEED, title: 日々の発信, hint: つぶやきと技術記事 }
+  - { id: playroom, en: PLAYROOM, title: 遊びの部屋, hint: リズムゲームと港町 }
 eras:
   - { id: '200906', label: 保守・テスト, skills: [pm] }
   - { id: '200912', label: モバイルアプリ, skills: [design, frontend, pm] }

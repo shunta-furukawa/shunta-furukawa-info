@@ -44,14 +44,55 @@ test('visitor journeys in the built portfolio', { skip: !url }, async (t) => {
     await p.locator('.rail').evaluate((el) => el.scrollWidth <= el.clientWidth),
     true,
   );
+  const accent = () =>
+    p.evaluate(() =>
+      getComputedStyle(document.body).getPropertyValue('--accent').trim(),
+    );
+  assert.equal(await accent(), '#ff3b8d');
+  await p.tap('#expand');
+  await p.waitForSelector('body.wide');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('body:not(.wide)');
+  const view = await p.locator('#viewport').boundingBox();
+  const cx = view.x + view.width / 2,
+    cy = view.y + view.height / 2;
+  await p.mouse.move(cx, cy);
+  await p.mouse.down();
+  await p.mouse.move(cx + 70, cy - 28);
+  await p.waitForSelector('[data-task=look].done');
+  await p.mouse.move(cx, cy);
+  await p.mouse.up();
+  const stick = await p.locator('#stick').boundingBox();
+  await p.mouse.move(stick.x + stick.width / 2, stick.y + stick.height * 0.26);
+  await p.mouse.down();
+  await p.waitForSelector('[data-task=move].done');
+  await p.mouse.up();
   await p.keyboard.down('Shift');
-  await p.keyboard.down('ArrowRight');
+  await p.keyboard.down('ArrowUp');
   await p.waitForSelector('[data-task=chip].done');
   await p.waitForSelector('#inspect:enabled');
-  await p.keyboard.up('ArrowRight');
+  await p.keyboard.up('ArrowUp');
   await p.keyboard.up('Shift');
   await p.keyboard.press('f');
   await p.waitForSelector('#lobby:not([hidden])');
+  await p.evaluate(() => {
+    localStorage.setItem(
+      'shunta-save-slots-v1',
+      JSON.stringify({
+        active: 1,
+        slots: [
+          { color: '#aaaaaa' },
+          { color: '#ff3b8d', coins: [7, 11] },
+          null,
+        ],
+      }),
+    );
+  });
+  await p.tap('#theme summary');
+  await p.locator('#theme-color').fill('#42ccff');
+  await p.locator('#theme-color').dispatchEvent('change');
+  assert.equal(await accent(), '#42ccff');
+  await p.tap('#theme summary');
   await p.tap('.directory [href="#works"]');
   await p.tap('#works .tabs [href="#works-scale"]');
   await p.tap('#works-scale [href="#skills-backend"]');
@@ -66,6 +107,20 @@ test('visitor journeys in the built portfolio', { skip: !url }, async (t) => {
     requests.some((r) => r.endsWith('.glb') || r.includes('room-stage')),
     false,
   );
+  assert.equal(await accent(), '#42ccff');
+  await p.tap('#theme summary');
+  await p.tap('#reset-pink');
+  assert.equal(await accent(), '#ff3b8d');
+  assert.deepEqual(
+    await p.evaluate(() =>
+      JSON.parse(localStorage.getItem('shunta-save-slots-v1')),
+    ),
+    {
+      active: 1,
+      slots: [{ color: '#aaaaaa' }, { color: '#ff3b8d', coins: [7, 11] }, null],
+    },
+  );
+  await p.tap('#theme summary');
   await p.tap('.rail [href="#feed"]');
   assert.equal(
     await p

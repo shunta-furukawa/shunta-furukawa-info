@@ -4,19 +4,23 @@
 {{ $model := resources.Get "models/explorer-a.glb" | fingerprint }}
 <header class="mast">
   <a class="identity" href="#lobby"><img src="/images/world/avatar.png" alt="" width="48" height="48"><b>SHUNTA FURUKAWA<small>AD PLATFORM ENGINEER</small></b></a>
+  <details id="theme" hidden><summary aria-label="テーマカラーを変更" title="テーマカラー"></summary>
+    <div><label>テーマカラー <input id="theme-color" type="color" value="#ff3b8d"></label>
+    <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
+  </details>
   <button id="reading" hidden>読むモード</button>
   <a href="#contact">{{ partial "ui-icon.html" "send" }} 連絡する</a>
 </header>
 <nav class="rail" aria-label="部屋を選ぶ">
   <a href="#lobby">{{ partial "ui-icon.html" "home" }} ロビー</a>
-  {{ range $i,$r := $data.rooms }}<a href="#{{ .id }}" style="--tint:{{ .color | safeCSS }}"><small>0{{ add 1 $i }}</small>{{ .title }}</a>{{ end }}
+  {{ range $i,$r := $data.rooms }}<a href="#{{ .id }}"><small>0{{ add 1 $i }}</small>{{ .title }}</a>{{ end }}
 </nav>
 <div class="layout">
   <div id="stage" data-scene="{{ $scene.RelPermalink }}" data-model="{{ $model.RelPermalink }}" hidden>
-    <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。左右キーで移動、Shiftでダッシュ、スペースでジャンプ、Fで調べる"></div>
-    <div class="hud"><span id="place"></span><a id="guide" href="#tutorial">操作ガイド</a></div>
+    <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。WASDまたは矢印キーで移動、ドラッグまたはQ・Eで視点変更、Shiftでダッシュ、スペースでジャンプ、Fで調べる"></div>
+    <div class="hud"><span id="place"></span><button id="expand" aria-pressed="false">広く見る</button><a id="guide" href="#tutorial">操作ガイド</a></div>
     <div class="pad">
-      <button data-key="left" aria-label="左へ">←</button><button data-key="right" aria-label="右へ">→</button>
+      <div id="stick" aria-hidden="true"><i></i></div>
       <button data-key="run" aria-label="ダッシュ">{{ partial "ui-icon.html" "dash" }}</button>
       <button data-key="jump" aria-label="ジャンプ">{{ partial "ui-icon.html" "jump" }}</button>
       <button id="inspect">調べる</button>
@@ -27,9 +31,10 @@
     <section id="tutorial" data-room="TUTORIAL">
       <p class="kicker">00　 /　 HOW TO PLAY</p>
       <h2>まずは、歩いてみよう。</h2>
-      <p>右の光るチップを拾って、ロビーの扉へ。操作は画面のボタンでも試せます。</p>
+      <p>正面のチップを拾って、ロビーの扉へ。左下のスティックで移動、画面のドラッグで視点を変えられます。</p>
       <ol id="steps">
-        <li data-task="move">左右に移動 <kbd>← →</kbd></li>
+        <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
+        <li data-task="look">視点を変える <kbd>ドラッグ / Q E</kbd></li>
         <li data-task="run">移動しながらダッシュ <kbd>Shift</kbd></li>
         <li data-task="jump">ジャンプ <kbd>Space</kbd></li>
         <li data-task="chip">チップに重なって拾う</li>
@@ -43,13 +48,13 @@
       <p>ABEMAで広告配信基盤のバックエンドを開発しています。モバイルゲームの画面設計から、ライブ配信を支えるシステムの設計・運用まで携わってきました。</p>
       <div class="directory">
       {{ range $i,$r := $data.rooms }}
-        <a data-stop="{{ .en }}" href="#{{ .id }}" style="--tint:{{ .color | safeCSS }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><span>{{ .hint }}</span><b>↗</b></a>
+        <a data-stop="{{ .en }}" href="#{{ .id }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><span>{{ .hint }}</span><b>↗</b></a>
       {{ end }}
       </div>
       <a class="text" href="#contact">お問い合わせ →</a>
     </section>
     {{ range $i,$room := $data.rooms }}
-    <section id="{{ .id }}" data-room="{{ .en }}" style="--tint:{{ .color | safeCSS }}">
+    <section id="{{ .id }}" data-room="{{ .en }}">
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}
@@ -110,7 +115,7 @@
         </article>
       {{ else }}
         <article id="playroom-beat" data-stop="BEAT" data-tab="リズム">
-          <h3>Beat Line</h3><p>流れてくるピンクの音符が白い線に重なったら、タップまたはスペースキー。全12拍です。</p>
+          <h3>Beat Line</h3><p>流れてくる音符が白い線に重なったら、タップまたはスペースキー。全12拍です。</p>
           <div id="beat" hidden><div id="lane"></div><button class="primary" id="hit">スタート</button><output id="score" aria-live="polite"></output></div>
           <noscript>プレイにはJavaScriptが必要です。</noscript>
         </article>

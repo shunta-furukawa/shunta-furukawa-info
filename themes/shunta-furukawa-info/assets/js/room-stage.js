@@ -1,9 +1,15 @@
 import * as T from './vendor/three.module.js';
 import { createAvatar } from './explorer-avatar.js';
-import { WALK_SPEED, RUN_SPEED } from './explorer-physics.js';
+import {
+  movementSpeed,
+  movementVector,
+  movePlayer,
+} from './explorer-physics.js';
+import { createMovementFrame, followYaw } from './explorer-camera.js';
+import { jumpStep } from './explorer-save.js';
+import { pavingMaterial, planarUV, plazaLighting } from './plaza-art.js';
 import { batchStatic } from './world-shapes.js';
 
-// The skyline is painted once, behind the playable 3D platform.
 function paint(w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -12,77 +18,6 @@ function paint(w, h, draw) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   return map;
-}
-function skyline(accent, room) {
-  return paint(1440, 1200, (c, w, h) => {
-    let seed = 83;
-    function random() {
-      seed = (seed * 16807) % 2147483647;
-      return seed / 2147483647;
-    }
-    const gradient = c.createLinearGradient(0, 0, 0, 950);
-    gradient.addColorStop(0, '#11102e');
-    gradient.addColorStop(0.41, '#503675');
-    gradient.addColorStop(0.69, accent);
-    gradient.addColorStop(0.89, '#ffc49e');
-    c.fillStyle = gradient;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 170; i++) {
-      const x = random() * w,
-        y = random() * 550,
-        s = random() * 3;
-      c.fillStyle = '#fdf0ffe0';
-      c.fillRect(x, y, s, s);
-      if (i % 14 === 0) {
-        c.fillRect(x - 6, y, 14, 2);
-        c.fillRect(x, y - 6, 2, 14);
-      }
-    }
-    const x = room === 'feed' ? 360 : 995,
-      y = 376;
-    const glow = c.createRadialGradient(x, y, 152, x, y, 338);
-    glow.addColorStop(0, '#ffad9270');
-    glow.addColorStop(1, '#ff718300');
-    c.fillStyle = glow;
-    c.fillRect(0, 0, w, h);
-    c.save();
-    c.beginPath();
-    c.arc(x, y, 157, 0, Math.PI * 2);
-    c.clip();
-    const sun = c.createLinearGradient(0, y - 157, 0, y + 157);
-    sun.addColorStop(0, '#fff8da');
-    sun.addColorStop(1, '#ffb297');
-    c.fillStyle = sun;
-    c.fillRect(0, 0, w, y + 20);
-    for (let j = 0; j < 8; j++)
-      c.fillRect(x - 160, y + 23 + j * 19, 320, 15 - 1.6 * j);
-    c.restore();
-    for (let layer = 0; layer < 3; layer++) {
-      for (let left = -30; left < w;) {
-        const width = 36 + Math.floor(random() * 105),
-          roof = 602 + layer * 106 - random() * (180 + 50 * layer);
-        c.fillStyle = ['#714578', '#442e63', '#231f44'][layer];
-        c.fillRect(left, roof, width, h);
-        c.fillRect(left + width * 0.16, roof - 14, width * 0.5, 16);
-        if (random() > 0.6) {
-          c.fillRect(left + 10, roof - 73, 3, 74);
-          c.fillStyle = accent;
-          c.fillRect(left + 8, roof - 74, 7, 7);
-        }
-        for (let u = left + 10; u < left + width - 8; u += 14)
-          for (let v = roof + 18; v < 875; v += 24) {
-            c.fillStyle =
-              random() > 0.74
-                ? random() > 0.5
-                  ? '#ffc397'
-                  : accent
-                : '#a59cfc33';
-            c.fillRect(u, v, 7, 10);
-          }
-        left += width + 4;
-      }
-    }
-  });
 }
 function dispose(group) {
   const materials = new Set();
@@ -99,46 +34,95 @@ function dispose(group) {
   group.clear();
 }
 function build(room, labels, color) {
-  const group = new T.Group(),
-    mats = new Map();
+  const group = new T.Group();
+  let parent = group;
+  const mats = new Map();
   function mesh(geometry, tone, x, y, z) {
     if (!mats.has(tone))
       mats.set(
         tone,
         tone.isTexture
-          ? new T.MeshBasicMaterial({ map: tone })
-          : new T.MeshStandardMaterial({ color: tone, roughness: 0.78 }),
+          ? new T.MeshBasicMaterial({ map: tone, toneMapped: false })
+          : tone === color
+            ? new T.MeshBasicMaterial({ color, toneMapped: false })
+            : new T.MeshStandardMaterial({ color: tone, roughness: 0.78 }),
       );
     const o = new T.Mesh(geometry, mats.get(tone));
     o.position.set(x, y, z);
-    group.add(o);
+    parent.add(o);
     return o;
   }
-  const ink = 0x17182d,
-    rail = 0x444569,
-    light = 0xfff6ea;
+  const ink = 0x14141c,
+    rail = 0x51515f,
+    light = 0xf5f5f9;
   const box = (x, y, z, w, h, d, col) =>
     mesh(new T.BoxGeometry(w, h, d), col, x, y, z);
   const tutorial = room === 'tutorial',
     doors = room === 'lobby' || tutorial;
-  const marks = tutorial ? [3.9] : labels.map((_, i) => i * 5.6);
-  const end = marks.at(-1) || 0,
-    mid = tutorial ? 0 : end / 2,
-    length = tutorial ? 22 : end + 20;
-  box(mid, -0.54, 0, length, 1, 7.5, ink);
-  for (let i = 0; i < length / 2; i++) {
-    const x = mid - length / 2 + 1 + i * 2;
-    box(x, -0.05, 0, 1.97, 0.1, 7.44, i % 2 ? 0x535373 : 0x50506f);
-    box(x, -0.61, 3.76, 1.88, 0.7, 0.09, rail);
-    box(x, -0.61, 3.82, 1.48, 0.44, 0.06, ink);
-    box(x, 0.62, -3.4, 0.08, 1.24, 0.08, ink);
-    box(x, 0.012, 1.2, 0.8, 0.018, 0.06, light);
-    if (i % 3 === 0) box(x, -0.56, 3.87, 1, 0.08, 0.08, color);
+
+  // Open central plaza. Each exhibit faces the center, with an approach circle.
+  const marks = [],
+    obstacles = [];
+  const ground = new T.Mesh(
+    planarUV(new T.CylinderGeometry(16.4, 16, 1, 96)),
+    pavingMaterial(0x393943),
+  );
+  ground.position.y = -0.5;
+  ground.receiveShadow = true;
+  group.add(ground);
+  function ring(r, width, y, tone) {
+    mesh(new T.RingGeometry(r - width, r, 120), tone, 0, y, 0).rotation.x =
+      -Math.PI / 2;
   }
-  for (const y of [0.46, 1.17]) box(mid, y, -3.4, length, 0.085, 0.085, rail);
-  for (const z of [-1.45, 2.88])
-    box(mid, 0.015, z, length, 0.025, 0.074, color);
-  box(mid, -0.16, 3.78, length, 0.08, 0.08, color);
+  ring(15.9, 0.16, 0.014, color);
+  ring(5, 0.06, 0.014, light);
+  ring(4.8, 0.12, 0.012, color);
+  ring(2.1, 0.065, 0.016, rail);
+  for (let i = 0; i < 64; i++) {
+    const a = (i * Math.PI) / 32,
+      dx = Math.sin(a),
+      dz = Math.cos(a);
+    box(16 * dx, 0.39, 16 * dz, 1.58, 0.78, 0.22, ink).rotation.y = a;
+    box(
+      16 * dx,
+      0.83,
+      16 * dz,
+      1.54,
+      0.07,
+      0.25,
+      i % 4 ? rail : color,
+    ).rotation.y = a;
+    const h = 4 + ((i * 13) % 17),
+      r = 32 + (i % 5) * 3;
+    box(
+      r * dx,
+      h / 2 - 2,
+      r * dz,
+      4,
+      h,
+      5,
+      i % 3 ? 0x1b1b24 : 0x292932,
+    ).rotation.y = a;
+    for (let j = 1; j < h - 2; j += 2) {
+      box(
+        (r - 2.53) * dx,
+        j,
+        (r - 2.53) * dz,
+        3.3,
+        0.16,
+        0.04,
+        (j + i) % 9 ? rail : color,
+      ).rotation.y = a;
+    }
+    if (i % 4 === 0)
+      box(4.46 * dx, 0.024, 4.46 * dz, 0.14, 0.02, 0.42, light).rotation.y = a;
+  }
+  if (tutorial) {
+    for (let z = -6; z <= 4; z += 2) {
+      for (const d of [-1, 1]) box(d * 1.7, 0.025, z, 0.09, 0.03, 1.32, color);
+    }
+  }
+  batchStatic(group);
   function sign(x, y, z, width, height, code, title) {
     const tex = paint(768, 288, (c, w, h) => {
       c.fillStyle = '#101125';
@@ -153,18 +137,28 @@ function build(room, labels, color) {
     });
     mesh(new T.PlaneGeometry(width, height), tex, x, y, z);
   }
-  if (tutorial) {
-    sign(-3.05, 4.45, -2.5, 5.42, 1.94, '00   /   TRAINING', 'START   →');
-    for (const x of [-5.22, -0.87]) box(x, 1.97, -2.68, 0.18, 3.94, 0.22, ink);
-  }
-  marks.forEach((x, i) => {
-    const title = labels[i] || 'LOBBY';
-    const tone =
-      room === 'lobby'
-        ? document
-            .querySelectorAll('.directory a')
-            [i].style.getPropertyValue('--tint')
-        : color;
+
+  const contents = tutorial ? ['LOBBY'] : labels;
+  contents.forEach((title, i) => {
+    const angle = (i - (contents.length - 1) / 2) * 0.69;
+    const sin = Math.sin(angle),
+      cos = Math.cos(angle);
+    parent = new T.Group();
+    parent.position.set(9 * sin, 0, -9 * cos);
+    parent.rotation.y = -angle;
+    const x = 0,
+      tone = color;
+    marks.push({ x: 9 * sin, z: -9 * cos, angle, object: parent });
+    for (const dx of [-1.5, 0, 1.5])
+      obstacles.push({
+        x: 11.2 * sin + dx * cos,
+        z: -11.2 * cos + dx * sin,
+        r: 1.03,
+      });
+    ring(1.44, 0.11, 0.025, color);
+    ring(1.27, 0.04, 0.023, light);
+    for (let j = 0; j < 3; j++)
+      box(0, 0.02, 2 + j * 0.8, 0.13, 0.025, 0.45, color);
     const code = tutorial
       ? 'EXIT'
       : String(i + 1).padStart(2, '0') + '   /   ' + room.toUpperCase();
@@ -323,145 +317,140 @@ function build(room, labels, color) {
       }
       sign(x, 4.97, -1.96, 4.6, 1.72, code, title);
     }
-    for (let j = -1; j <= 1; j++)
-      box(x + j * 0.26, 0.02, 0.66, 0.13, 0.03, 0.36, color);
+
+    batchStatic(parent);
+    group.add(parent);
   });
-  return { group: batchStatic(group), marks, end };
+  return { group, marks, obstacles };
 }
+
 export async function createStage(host, modelURL, { inspect, task, fail }) {
   const renderer = new T.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const world = new T.Scene(),
-    camera = new T.OrthographicCamera(-7, 7, 6, -6, 0.1, 120);
-  const { player, animate, setAccent } = await createAvatar(modelURL).catch(
-    (e) => {
-      renderer.dispose();
-      throw e;
-    },
-  );
-  // Reuse the active harbor character color without writing game progress.
-  function restoreAccent() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('shunta-save-slots-v1'));
-      const color = saved?.slots?.[saved.active]?.color;
-      if (/^#[0-9a-f]{6}$/i.test(color)) setAccent(color);
-    } catch {}
-  }
-  restoreAccent();
-  window.addEventListener('pageshow', restoreAccent);
-  host.appendChild(renderer.domElement);
-  world.add(player, new T.HemisphereLight(0xfffaff, 0xaaa6ff, 1.85));
-  const sun = new T.DirectionalLight(0xffede1, 2.35);
-  sun.position.set(-6, 9, 4);
-  world.add(sun);
-  const shadow = new T.Mesh(
-    new T.CircleGeometry(0.87, 36),
-    new T.MeshBasicMaterial({
-      color: 0x121227,
-      transparent: true,
-      opacity: 0.65,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.y = 0.48;
-  world.add(shadow);
+    camera = new T.PerspectiveCamera(52, 1, 0.1, 180);
+  const lighting = plazaLighting(world, renderer);
+  renderer.shadowMap.type = T.PCFShadowMap;
+  const avatar = await createAvatar(modelURL).catch((e) => {
+    renderer.dispose();
+    throw e;
+  });
+  const { player } = avatar;
+  const canvas = renderer.domElement;
+  host.appendChild(canvas);
   const chip = new T.Mesh(
-    new T.OctahedronGeometry(0.42),
-    new T.MeshStandardMaterial({ color: 0xffc346, emissive: 0x8a3704 }),
+    new T.OctahedronGeometry(0.54),
+    new T.MeshBasicMaterial({ toneMapped: false }),
   );
-  world.add(chip);
-  const keys = new Set(),
-    button = document.getElementById('inspect');
+  chip.position.set(0, 2.48, -1);
+  world.add(player, chip);
+  const button = document.getElementById('inspect'),
+    stick = document.getElementById('stick');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let room,
+  const pad = { x: 0, z: 0, id: null },
+    keys = new Set(),
+    movement = createMovementFrame();
+  const ground = () => ({ phase: 'ground', y: 0, v: 0 });
+  const target = new T.Vector3(),
+    offset = new T.Vector3(),
+    velocity = new T.Vector3();
+  let jump = ground(),
     stage,
+    room,
+    labels,
     near = -1,
-    paused = false,
-    frame = 0,
-    previous = 0,
-    vy = 0,
-    x = 0,
-    y = 0,
-    speed = 0,
-    heading = 0,
-    goal = null,
-    cam = 0,
-    half = 0;
+    paused = true,
+    frame,
+    previous,
+    first = true;
+  let yaw = 0,
+    pitch = 0,
+    walking = 0,
+    drag,
+    manualUntil = 0;
   function resize() {
-    const w = Math.max(1, host.clientWidth),
-      h = Math.max(1, host.clientHeight);
-    renderer.setSize(w, h, false);
-    const span = Math.max(10.5, (14.3 * h) / w);
-    half = (span * w) / h / 2;
-    camera.left = -half;
-    camera.right = half;
-    camera.top = span / 2;
-    camera.bottom = -span / 2;
+    if (!host.clientWidth || !host.clientHeight) return;
+    renderer.setSize(host.clientWidth, host.clientHeight, false);
+    camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
-    const map = world.background;
-    if (map) {
-      const aspect = w / h / 1.2;
-      map.repeat.set(Math.min(1, aspect), Math.min(1, 1 / aspect));
-      map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2);
-    }
+    first = true;
   }
   new ResizeObserver(resize).observe(host);
   function clear() {
     keys.clear();
-    goal = null;
-    speed = 0;
+    movement.reset();
+    velocity.set(0, 0, 0);
+    walking = 0;
+    drag = null;
+    pad.x = pad.z = 0;
+    pad.id = null;
+    stick.firstElementChild.style.transform = '';
     document
       .querySelectorAll('.pressed')
       .forEach((b) => b.classList.remove('pressed'));
   }
-  function enter(id, labels, color) {
-    clear();
-    room = id;
+  function rebuild(color) {
     if (stage) {
       world.remove(stage.group);
       dispose(stage.group);
-      world.background.dispose();
     }
-    world.background = skyline(color, id);
-    stage = build(id, labels, color);
+    stage = build(room, labels, color);
     world.add(stage.group);
-    x = id === 'tutorial' ? -3.6 : id === 'lobby' ? 5.6 : -1.36;
-    if (id === 'contact') x = 0;
-    cam = id === 'tutorial' ? 0 : id === 'lobby' ? x : x + 1.36;
-    player.rotation.y = heading = 0;
-    y = vy = 0;
+    lighting.setAccent(color);
+    avatar.setAccent(color);
+    chip.material.color.set(color);
+  }
+  function place(x, z, angle) {
+    clear();
+    jump = ground();
+    first = true;
+    pitch = 0;
+    yaw = -angle;
+    manualUntil = 0;
+    player.position.set(x, 0, z);
+    player.rotation.y = yaw + Math.PI;
     near = -2;
+    button.disabled = true;
+  }
+  function enter(id, items, color) {
+    room = id;
+    labels = items;
+    rebuild(color);
     chip.visible = id === 'tutorial';
+    if (id === 'tutorial') place(0, 5, 0);
+    else if (id === 'lobby') place(0, 1, 0);
+    else place(0, 0, stage.marks[0].angle + 0.24);
     resize();
   }
-  function focus(index) {
-    if (stage.marks[index] !== undefined) {
-      clear();
-      cam = stage.marks[index];
-      x = cam - 1.36;
-      heading = 0;
-    }
+  function focus(i) {
+    const m = stage.marks[i];
+    if (!m || i === near) return;
+    place(m.x * 0.73, m.z * 0.73, m.angle);
   }
   function interact() {
-    if (near >= 0 && !paused) inspect(near);
+    if (!paused && near >= 0) inspect(near);
   }
   function press(k) {
     if (paused) return;
-    if (k === 'jump' && y === 0) {
-      vy = 7.8;
+    if (k === 'jump' && ['land', 'ground'].includes(jump.phase)) {
+      jump = { phase: 'launch', delay: 0.04, y: 0, v: 0 };
       task('jump');
     }
-    if (k === 'left' || k === 'right') goal = null;
     keys.add(k);
   }
   const controls = {
     ArrowLeft: 'left',
     ArrowRight: 'right',
+    ArrowUp: 'forward',
+    ArrowDown: 'back',
     a: 'left',
     d: 'right',
+    w: 'forward',
+    s: 'back',
     Shift: 'run',
     ' ': 'jump',
-    ArrowUp: 'jump',
+    q: 'q',
+    e: 'e',
   };
   const key = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
   window.addEventListener('keydown', (e) => {
@@ -500,97 +489,114 @@ export async function createStage(host, modelURL, { inspect, task, fail }) {
     };
     b.onclick = (e) => {
       if (e.detail === 0) {
-        const k = b.dataset.key;
-        if (k === 'left' || k === 'right')
-          goal = x + (k === 'left' ? -1 : 1) * 2;
-        else {
-          press(k);
-          keys.delete(k);
-        }
+        press(b.dataset.key);
+        keys.delete(b.dataset.key);
       }
     };
   });
   button.onclick = interact;
-  host.onclick = (e) => {
-    const at =
-      cam +
-      (((e.clientX - host.getBoundingClientRect().left) / host.clientWidth) *
-        2 -
-        1) *
-        half;
-    const index = stage.marks.findIndex((m) => Math.abs(at - m) < 2.1);
-    if (index >= 0 && index === near) interact();
-    else
-      goal =
-        index >= 0
-          ? stage.marks[index] -
-            (room === 'tutorial' || room === 'lobby' ? 0 : 1.36)
-          : at;
+  function steer(e) {
+    if (e.pointerId !== pad.id) return;
+    const r = stick.getBoundingClientRect(),
+      dx = e.clientX - r.left - r.width / 2,
+      dz = e.clientY - r.top - r.height / 2;
+    const range = r.width * 0.36,
+      scale = Math.max(range, Math.hypot(dx, dz));
+    pad.x = dx / scale;
+    pad.z = dz / scale;
+    stick.firstElementChild.style.transform =
+      'translate(' + pad.x * range + 'px,' + pad.z * range + 'px)';
+  }
+  stick.onpointerdown = (e) => {
+    if (pad.id !== null) return;
+    pad.id = e.pointerId;
+    stick.setPointerCapture(e.pointerId);
+    steer(e);
   };
-  function draw(time) {
-    const dt = Math.min(0.04, (time - previous) / 1000);
-    previous = time;
-    const run = keys.has('run');
-    const direction =
-      goal === null
-        ? Number(keys.has('right')) - Number(keys.has('left'))
-        : Math.sign(goal - x);
-    const last = x;
-    speed +=
-      (direction * (run ? RUN_SPEED : WALK_SPEED) - speed) *
-      (1 - Math.exp(-dt * 17));
-    x += speed * dt;
-    if (
-      goal !== null &&
-      (Math.abs(goal - x) < 0.06 || (goal - x) * (goal - last) <= 0)
-    ) {
-      x = goal;
-      speed = 0;
-      goal = null;
+  stick.onpointermove = steer;
+  stick.onlostpointercapture = (e) => {
+    if (e.pointerId === pad.id) {
+      pad.x = pad.z = 0;
+      pad.id = null;
+      stick.firstElementChild.style.transform = '';
     }
-    const limit = room === 'tutorial' ? -5 : -2;
-    x = T.MathUtils.clamp(x, limit, stage.end + 2);
-    if (last === x && direction) goal = null;
-    const moving = Math.abs(x - last) > 0.001;
+  };
+  canvas.onpointerdown = (e) => {
+    host.focus({ preventScroll: true });
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch };
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = (e) => {
+    if (e.pointerId !== drag?.id) return;
+    yaw = drag.yaw - (e.clientX - drag.x) * 0.006;
+    pitch = T.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.015, -2, 4);
+    manualUntil = performance.now() + 1400;
+    task('look');
+  };
+  canvas.onlostpointercapture = (e) => {
+    if (e.pointerId === drag?.id) drag = null;
+  };
+  const down = (k) => Number(keys.has(k));
+  function draw(time) {
+    const dt = Math.min(0.05, (time - previous) / 1000);
+    previous = time;
+    if (keys.has('q') || keys.has('e')) {
+      yaw += (down('q') - down('e')) * 1.6 * dt;
+      manualUntil = time + 1400;
+      task('look');
+    }
+    const manual = !!drag || time < manualUntil;
+    const ix = pad.x + down('right') - down('left'),
+      iz = pad.z + down('back') - down('forward');
+    const run = keys.has('run') || Math.hypot(pad.x, pad.z) > 0.9;
+    const v = movementVector(ix, iz, movement.resolve(ix, iz, yaw, manual));
+    const speed = movementSpeed(run, jump.phase),
+      ease = 1 - Math.exp(-dt * (ix || iz ? 15 : 20));
+    velocity.x += (v.x * speed - velocity.x) * ease;
+    velocity.z += (v.z * speed - velocity.z) * ease;
+    if (!ix && !iz && velocity.length() < 0.3) velocity.set(0, 0, 0);
+    const p = player.position;
+    const dest = movePlayer(
+      p,
+      { x: velocity.x * dt, z: velocity.z * dt },
+      stage.obstacles,
+      (x, z) => Math.hypot(x, z) < 15.25,
+    );
+    const distance = Math.hypot(dest.x - p.x, dest.z - p.z),
+      moving = distance > 0.0001;
     if (moving) {
       task('move');
       if (run) task('run');
-      heading = (Math.sign(x - last) * Math.PI) / 2;
-    } else if (!direction) heading = 0;
-    if (y > 0 || vy > 0) {
-      vy -= 20 * dt;
-      y = Math.max(0, y + vy * dt);
+      const delta = Math.atan2(velocity.x, velocity.z) - player.rotation.y;
+      player.rotation.y +=
+        Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 14);
     }
-    player.position.set(x, y, 0.32);
-    player.rotation.y +=
-      (heading - player.rotation.y) * (1 - Math.exp(-dt * 15));
-    animate(
+    walking = moving ? walking + dt : 0;
+    jump = jumpStep(jump, dt);
+    p.set(dest.x, jump.y, dest.z);
+    avatar.animate(
       dt,
       moving,
       run,
-      y > 0 ? 'air' : 'ground',
+      jump.phase,
       reduced.matches,
-      dt ? Math.abs(x - last) / dt : 0,
+      dt ? distance / dt : 0,
     );
-    shadow.position.set(x, 0.044, 0.32);
     if (chip.visible) {
-      chip.position.set(
-        0,
-        1.1 + (reduced.matches ? 0 : 0.13 * Math.sin(time * 0.004)),
-        0.35,
-      );
-      chip.rotation.y = reduced.matches ? 0.4 : time * 0.002;
-      if (Math.abs(x) < 0.72 && y < 1.4) {
+      if (!reduced.matches) chip.rotation.y = time * 0.002;
+      if (Math.hypot(p.x, p.z - chip.position.z) < 1.08 && p.y < 1.45) {
         chip.visible = false;
         task('chip');
       }
     }
-    const index = stage.marks.findIndex((m) => Math.abs(x - m) < 1.9);
-    if (near !== index) {
+    const index = stage.marks.findIndex(
+      (m) => Math.hypot(m.x - p.x, m.z - p.z) < 3.25,
+    );
+    if (index !== near) {
       near = index;
       button.disabled = index < 0;
       button.textContent =
-        room === 'lobby' || room === 'tutorial'
+        room === 'tutorial' || room === 'lobby'
           ? '入る'
           : room === 'contact'
             ? '選ぶ'
@@ -598,13 +604,41 @@ export async function createStage(host, modelURL, { inspect, task, fail }) {
       document
         .querySelectorAll('.directory a')
         .forEach((a, i) =>
-          a.classList.toggle('near', i === index && room === 'lobby'),
+          a.classList.toggle('near', room === 'lobby' && index === i),
         );
     }
-    const target = room === 'tutorial' ? 0 : room === 'lobby' ? x : x + 1.36;
-    cam += (target - cam) * (reduced.matches ? 1 : 1 - Math.exp(-dt * 10));
-    camera.position.set(cam, 8.3, 23);
-    camera.lookAt(cam, 2.3, 0);
+    yaw = followYaw(
+      yaw,
+      player.rotation.y,
+      dt,
+      moving && walking > 0.3 && !manual && !reduced.matches,
+    );
+    const boom = camera.aspect < 0.8 ? 10.5 : 9;
+    target.copy(p);
+    target.y += 2.35;
+    offset
+      .set(Math.sin(yaw) * boom, 3.35 + pitch, Math.cos(yaw) * boom)
+      .add(target);
+    camera.position.lerp(
+      offset,
+      first || reduced.matches ? 1 : 1 - Math.exp(-10 * dt),
+    );
+    camera.lookAt(target);
+    first = false;
+    // Hide only exhibits between the eye and the avatar when orbiting behind them.
+    const dx = camera.position.x - p.x,
+      dz = camera.position.z - p.z;
+    for (const m of stage.marks) {
+      const x = m.x * 1.25 - p.x,
+        z = m.z * 1.25 - p.z;
+      const t = (x * dx + z * dz) / (dx * dx + dz * dz || 1);
+      m.object.visible = !(
+        t > 0 &&
+        t < 1.2 &&
+        Math.hypot(x - t * dx, z - t * dz) < 2.9
+      );
+    }
+    lighting.follow(p, stage.marks[near], dt);
     renderer.render(world, camera);
     frame = requestAnimationFrame(draw);
   }
@@ -618,10 +652,10 @@ export async function createStage(host, modelURL, { inspect, task, fail }) {
       frame = requestAnimationFrame(draw);
     }
   }
-  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     pause(true);
     fail();
   });
-  return { enter, focus, pause };
+  return { enter, focus, pause, setColor: rebuild };
 }
