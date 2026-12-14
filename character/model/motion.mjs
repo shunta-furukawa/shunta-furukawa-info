@@ -23,11 +23,11 @@ function pose(mode, t) {
     jump = mode === 'Jump';
   const sin = Math.sin(tau * t),
     cos = Math.cos(tau * t);
-  const drop = still || jump ? 0 : run ? 66 - 79 * sin * sin : 42 - 35 * sin * sin;
-  const lean = still ? 0.012 * sin : jump ? 0.1 : run ? 0.18 : 0.055;
+  const drop = still || jump ? 0 : run ? 54 - 61 * sin * sin : 33 - 21 * sin * sin;
+  const lean = still ? 0.012 * sin : jump ? 0.1 : run ? 0.155 : 0.04;
   const rotation = {
-    Chest: [lean, still ? 0 : 0.1 * cos, 0],
-    Head: [-0.76 * lean, still ? 0 : -0.075 * cos, 0]
+    Chest: [lean, still ? 0 : 0.095 * cos, still || jump ? 0 : -0.027 * sin],
+    Head: [-0.86 * lean, still ? 0 : -0.08 * cos, still || jump ? 0 : 0.023 * sin]
   };
   for (const [s, id] of [
     [1, 'L'],
@@ -35,28 +35,32 @@ function pose(mode, t) {
   ]) {
     const w = sin * s,
       stride = cos * s;
+    // Move the planted foot fastest at mid-stance. Delay the arm reversal
+    // slightly so both limbs do not stop at exactly the same time.
+    const travel = stride * (1 + (run ? 0.23 : 0.29) * w * w);
+    const swing = s * Math.cos(tau * t - 0.14);
     const airborne = Math.max(0, -w);
-    const lift = airborne ** 2 * (run ? 103 : 49);
+    const lift = airborne ** 2 * (run ? 118 : 42);
     const angles = still
       ? [0, 0, 0]
       : jump
         ? [-0.56 - 0.34 * s, 1.09 + 0.16 * s, -0.08]
-        : legPose((run ? 181 : 151) * stride, lift, drop, airborne ** 2 * (run ? 0.32 : 0.18));
+        : legPose((run ? 172 : 135) * travel, lift, drop, airborne ** 2 * (run ? 0.59 : 0.22));
     rotation['Hip' + id] = [angles[0], 0, 0];
     rotation['Knee' + id] = [angles[1], 0, 0];
-    rotation['Ankle' + id] = [angles[2], 0, 0];
+    rotation['Ankle' + id] = [angles[2], s * (still ? 0.12 : 0.045), 0];
     rotation['Shoulder' + id] = [
-      still ? 0 : jump ? -0.94 + s * 0.19 : (run ? 0.58 : 0.37) * stride + (run ? 0.27 : 0.09),
+      still ? 0 : jump ? -0.94 + s * 0.19 : (run ? 0.57 : 0.33) * swing + (run ? 0.33 : 0.105),
       0,
       s * (jump ? 0.28 : still ? 0 : 0.06)
     ];
     rotation['Elbow' + id] = [
-      still ? 0 : jump ? -0.36 : run ? -0.94 - 0.18 * stride : -0.26 - 0.1 * stride,
+      still ? 0 : jump ? -0.36 : run ? -1.07 - 0.14 * swing : -0.3 - 0.09 * swing,
       0,
       0
     ];
   }
-  return { rotation, drop };
+  return { rotation, drop, sway: still || jump ? 0 : sin * (run ? 3 : 6) };
 }
 function clip(model, name, duration, steps) {
   const times = [],
@@ -64,9 +68,9 @@ function clip(model, name, duration, steps) {
     hips = [];
   const start = model.getObjectByName('Pelvis').position;
   for (let i = 0; i <= steps; i++) {
-    const { rotation, drop } = pose(name, i === steps ? 0 : i / steps);
+    const { rotation, drop, sway } = pose(name, i === steps ? 0 : i / steps);
     times.push((duration * i) / steps);
-    hips.push(start.x, start.y - drop * unit, start.z);
+    hips.push(start.x + sway * unit, start.y - drop * unit, start.z);
     for (const [joint, angles] of Object.entries(rotation)) {
       if (!keys.has(joint)) keys.set(joint, []);
       keys.get(joint).push(...new Quaternion().setFromEuler(new Euler(...angles)).toArray());

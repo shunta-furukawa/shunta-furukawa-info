@@ -13,11 +13,13 @@ assert.ok(lean() > 0, 'idle breathing');
 step(false, false, 'ground', true);
 assert.equal(Math.abs(lean()), 0, 'reduced motion holds the rest pose');
 for (const run of [false, true]) {
+  const heights = [];
   let kneeMax = 0,
     hipMin = 0,
     hipMax = 0;
   for (let i = 0; i < 95; i++) {
     step(true, run);
+    if (i >= 35) heights.push(joint('Pelvis').position.y);
     const knee = joint('KneeL').rotation.x,
       hip = joint('HipL').rotation.x;
     kneeMax = Math.max(kneeMax, knee);
@@ -27,6 +29,8 @@ for (const run of [false, true]) {
     assert.ok(bounds.min.y > -0.045 && bounds.min.y < 0.08, 'feet track the ground');
     assert.ok(Number.isFinite(bounds.max.y));
   }
+  const bounce = Math.max(...heights) - Math.min(...heights);
+  assert.ok(bounce < (run ? 0.26 : 0.10), 'limit vertical bounce after the transition');
   assert.ok(kneeMax > 0.5 && hipMax - hipMin > 0.8);
   assert.equal(lean() > 0.1, run, 'run leans farther forward');
 }

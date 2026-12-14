@@ -14,9 +14,9 @@ const rows = [
   [241, 53, 65, 22],
   [253, 44, 58, 24],
   [266, 31, 47, 29],
-  [277, 17, 32, 37],
-  [282, 8, 20, 44],
-  [284, 0, 0, 52]
+  [277, 19, 33, 37],
+  [282, 11, 23, 44],
+  [284, 0, 0, 56]
 ];
 function section(y) {
   const i = rows.findIndex((r) => r[0] >= y);
@@ -57,21 +57,29 @@ export function buildHead(head) {
     [126, 147, 0],
     [124, 144, -7],
     [116, 137, -14],
-    [112, 132, -46],
-    [105, 125, -68],
-    [92, 114, -89],
-    [66, 89, -105],
-    [39, 52, -117],
+    [118, 131, -46],
+    [110, 120, -69],
+    [98, 92, -91],
+    [81, 75, -106],
+    [50, 46, -117],
     [0, 0, -122]
   ];
   const hood = (u, i) => {
-    const [rx, ry, z] = shell[i],
+    const j = Math.floor(i),
+      t = i - j;
+    const [rx, ry, z] = shell[j].map((b, k) => {
+        if (!t) return b;
+        const a = shell[j - 1][k],
+          c = shell[j + 1][k],
+          d = shell[Math.min(j + 2, 15)][k];
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+      }),
       a = 2 * Math.PI * u,
       co = Math.cos(a);
     return [
-      199 + rx * Math.sin(a) * (1 - 0.075 * co),
-      192 - ry * co - 20 * Math.max(0, -co) ** 3,
-      z + co * 12 * (1 - i / 15) + Math.max(0, -co) ** 2 * 25 * (1 - i / 15)
+      199 + rx * Math.sin(a) * (1 - 0.1 * co),
+      192 - ry * co - 22 * Math.max(0, -co) ** 3 - 15 * Math.max(0, -co) ** 7 * (1 - i / 15),
+      z + (co * 21 + Math.max(0, -co) ** 2 * 83) * Math.min(i / 3.9, 1, (15 - i) / 8)
     ];
   };
   for (const [color, a, b] of [
@@ -81,12 +89,23 @@ export function buildHead(head) {
     ['white', 3, 5],
     ['ink', 5, 6],
     ['white', 6, 9],
-    ['ink', 9, 11],
-    ['graphite', 11, 12],
-    ['cloth', 12, 15]
+    ['ink', 9, 10],
+    ['ink', 10, 11],
+    ['cloth', 11, 15]
   ]) {
-    surface(color, 48, b - a, (u, v) => hood(u, a + Math.round(v * (b - a))));
+    surface(color, 48, (a >= 9 ? 4 : 1) * (b - a), (u, v) => hood(u, a + v * (b - a)));
   }
+  // Crescent sewn into the back panel, widest just below the crown.
+  surface('graphite', 48, 6, (u, v) => {
+    const a = mix(-0.27, 0.27, u),
+      t = Math.sin(Math.PI * u);
+
+    const w = (0.06 + 0.76 * v) * t;
+
+    const p = hood(a, 10 + 2 * w);
+    p[2] -= 1.5;
+    return p;
+  });
   // The lip frames both the front opening and the chase-camera silhouette.
   surface('ink', 56, 8, (u, v) => {
     const [x, y, z] = hood(u, 6),
@@ -109,8 +128,9 @@ export function buildHead(head) {
     });
   for (const side of [-1, 1]) {
     const e = 199 + side * 75;
+    oval(head, 'outline', ...toA(e, 196, 32), 16 * s, 25 * s, 13 * s);
     oval(head, 'white', ...toA(e, 196, 32), 13 * s, 22 * s, 10 * s);
-    oval(head, 'silver', ...toA(e, 196, 39), 7 * s, 13 * s, 3 * s);
+    oval(head, 'silver', ...toA(e + side * 3, 196, 39), 8 * s, 13 * s, 4 * s);
     oval(head, 'white', ...toA(e - side * 2, 201, 41), 5 * s, 10 * s, 2 * s);
     const x = 199 + side * 34;
     const mirror = (arr) => arr.map(([dx, y]) => [x + side * dx, y]);
@@ -208,11 +228,45 @@ export function buildHead(head) {
       r = Math.sqrt(Math.max(0, 1 - ((y - 144) / 85) ** 2));
     return [199 + 78 * Math.sin(a) * r, y, 11 + 86 * Math.cos(a) * r];
   });
+  // Keep the hairline shadow on the cheek as the camera turns.
+  stroke(
+    'silver',
+    [
+      [131, 181],
+      [171, 178],
+      [216, 161],
+      [243, 128]
+    ],
+    [
+      [131, 205],
+      [178, 201],
+      [222, 174],
+      [243, 136]
+    ],
+    (x, y) => skin(x, y) + 0.65,
+    28
+  );
+  stroke(
+    'ink',
+    [
+      [171, 166],
+      [178, 173],
+      [185, 183],
+      [186, 194]
+    ],
+    [
+      [171, 166],
+      [172, 185],
+      [183, 192],
+      [186, 194]
+    ],
+    (x, y) => skin(x, y) + 3
+  );
   // Solid curved quiff. Front and underside converge along the two rolled tips.
   const hair = (x, y) =>
-    116 -
-    0.0049 * (x - 177) ** 2 -
-    0.0048 * (y - 147) ** 2 -
+    113 -
+    0.0057 * (x - 177) ** 2 -
+    0.0056 * (y - 147) ** 2 -
     0.011 * Math.max(0, x - 214) ** 2 * Math.max(0, Math.min(1, (y - 115) / 65));
   const highlight = (k) => (x, y) => hair(x, y) + k;
   function lock(top, bottom) {

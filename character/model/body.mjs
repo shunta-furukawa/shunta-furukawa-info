@@ -3,8 +3,8 @@ import { buildHead } from './head.mjs';
 
 function jacket(chest) {
   loft(chest, 'cloth', [
-    [209, 0, 0],
-    [216, 60, 44],
+    [205, 0, 0],
+    [215, 62, 51],
     [243, 100, 60],
     [275, 99, 63],
     [350, 82, 60],
@@ -23,8 +23,24 @@ function jacket(chest) {
     [447, 81, 65],
     [453, 81, 66]
   ]);
-  oval(chest, 'white', 0, 225, 26, 47, 19, 34);
-  oval(chest, 'silver', 0, 217, 30, 40, 20, 37);
+  oval(chest, 'ink', 0, 214, 21, 32, 25, 23);
+  // The collar follows the base of the neck, dipping below the chin.
+  for (const [color, start, end, r] of [
+    ['ink', 0, 0.53, 36],
+    ['silver', 0.53, 0.84, 42],
+    ['white', 0.84, 1, 45]
+  ]) {
+    grid(chest, color, 32, 4, (u, v) => {
+      const a = u * 2 * Math.PI,
+        t = mix(start, end, v),
+        front = Math.max(0, Math.cos(a));
+      return [
+        (r + t * 4) * Math.sin(a),
+        174 + t * 52 + 17 * front ** 2,
+        -7 + 30 * t ** 1.5 + (r - 2 + t * 8) * front
+      ];
+    });
+  }
   // Flat straps wrap over the shoulders, connecting to the pack.
   for (const s of [-1, 1]) {
     const strap = [
@@ -146,7 +162,8 @@ function sleeve(chest, s, id) {
     'cloth',
     sections([
       [228, 0, 0, 85],
-      [234, 20, 22, 90],
+      [232, 15, 17, 89],
+      [237, 23, 26, 90],
       [246, 28, 32, 92],
       [260, 31, 35, 93],
       [275, 33, 36, 95],
@@ -157,9 +174,12 @@ function sleeve(chest, s, id) {
     ])
   );
   // Shoulder piping and two parallel wraps slope down towards the torso.
-  grid(arm, 'white', 16, 2, (u, v) => {
-    const a = mix(-1.48, 1.48, u);
-    return [s * (94 + 33 * Math.cos(a)), 239 + 32 * Math.cos(a) + 9 * v, 37 * Math.sin(a)];
+  grid(arm, 'white', 24, 2, (u, v) => {
+    const a = mix(-1.54, 1.54, u),
+      x = Math.cos(a);
+    const y = 241 + 32 * x + 8 * v;
+    const r = Math.min(34, 26 + (y - 241) * 0.31);
+    return [s * (92 + 0.075 * (y - 241) + (r + 0.65) * x), y, (r + 4.5) * Math.sin(a)];
   });
   for (const y of [310, 329]) {
     grid(arm, 'accent', 24, 1, (u, v) => {
@@ -204,104 +224,91 @@ function sleeve(chest, s, id) {
       [483, 0, 0, 119, 19]
     ])
   );
-  // Palm, opposing thumb and four curled fingers.
-  oval(lower, 'outline', 120 * s, 504, 20, 20, 34, 19);
-  oval(lower, 'white', 120 * s, 504, 20, 17, 31, 16);
-  line(
-    lower,
-    'outline',
-    [
-      [110 * s, 497, 24],
-      [104 * s, 512, 28],
-      [104 * s, 526, 25]
-    ],
-    8
-  );
-  oval(lower, 'outline', 104 * s, 526, 25, 8, 8, 8, 10);
-  line(
-    lower,
-    'white',
-    [
-      [110 * s, 497, 24],
-      [104 * s, 512, 28],
-      [104 * s, 526, 25]
-    ],
-    6
-  );
-  oval(lower, 'white', 104 * s, 526, 25, 6, 6, 6, 10);
-  line(
-    lower,
-    'outline',
-    [
-      [s * 129, 511, 20],
-      [s * 126, 535, 22],
-      [s * 112, 549, 22]
-    ],
-    8,
-    10,
-    8
-  );
-  oval(lower, 'outline', s * 112, 549, 22, 8, 8, 8, 10);
-  for (let i = 0; i < 4; i++) {
-    const z = 7 + 8.4 * i,
-      end = 542 + [3, 7, 8, 5][i];
-
-    line(
+  // Relaxed fingers taper and curl towards the thigh. The thumb stays separate.
+  for (const [material, pad] of [
+    ['outline', 3.4],
+    ['white', 0]
+  ]) {
+    loft(
       lower,
-      'white',
-      [
-        [s * 129, 511, z],
-        [s * 126, 535, z + 2],
-        [s * 112, end, z + 2]
-      ],
-      4.7,
-      8,
-      6
+      material,
+      sections([
+        [468, 0, 0, 120, 19],
+        [480, 14 + pad, 16 + pad, 120, 19],
+        [504, 17 + pad, 19 + pad, 121, 22],
+        [518, 12 + pad, 19 + pad, 125, 21],
+        [524, 0, 0, 125, 21]
+      ])
     );
-    oval(lower, 'white', s * 112, end, z + 2, 4.7, 4.7, 4.7, 8);
+    const thumb = [
+      [114 * s, 495, 31],
+      [107 * s, 504, 36],
+      [104 * s, 514, 37],
+      [104 * s, 520, 36]
+    ];
+    line(lower, material, thumb, 5.7 + pad, 10, 8);
+    oval(lower, material, ...thumb.at(-1), 5.7 + pad, 5.7 + pad, 5.7 + pad, 10);
+    for (let i = 0; i < 4; i++) {
+      const z = 6 + 9 * i,
+        end = [540, 548, 552, 549][i],
+        r = 5.3 + pad;
+      const finger = [
+        [126 * s, 510, z],
+        [129 * s, 528, z - 2],
+        [(119 - i) * s, end, z - 6]
+      ];
+      line(lower, material, finger, r, 10, 8);
+      oval(lower, material, ...finger.at(-1), r, r, r, 10);
+    }
   }
 }
 function trousers(root, s, id) {
   const thigh = joint(root, 'Hip' + id, s * 41, 491, 0);
   const knee = joint(thigh, 'Knee' + id, s * 53, 637, 7);
   const foot = joint(knee, 'Ankle' + id, s * 67, 794, 0);
+
   const cut = (rows) => rows.map(([y, w, d, x, z = 0]) => [y, w, d, z, s * x]);
-  loft(
-    thigh,
-    'graphite',
-    cut([
-      [449, 0, 0, 38],
-      [466, 35, 41, 35],
-      [493, 42, 49, 40],
-      [553, 40, 44, 47],
-      [603, 36, 38, 52, 5],
-      [638, 33, 35, 53, 7],
-      [659, 22, 21, 53, 7],
-      [668, 0, 0, 53, 7]
-    ])
-  );
-  loft(
-    knee,
-    'graphite',
-    cut([
-      [605, 0, 0, 53, 7],
-      [618, 27, 30, 53, 7],
-      [639, 33, 36, 53, 7],
-      [660, 35, 36, 56, 4],
-      [721, 34, 33, 64, -4],
-      [751, 30, 29, 68, -4],
-      [767, 21, 23, 67, -2],
-      [769, 0, 0, 67]
-    ])
-  );
-  grid(knee, 'fold', 6, 4, (u, v) => {
-    const a = 0.28 + 1.03 * u;
-    return [s * (56 + 4 * u + 36 * Math.sin(a)), 637 + 45 * u + 37 * v * u, 4 + 38 * Math.cos(a)];
-  });
-  grid(thigh, 'fold', 8, 3, (u, v) => {
-    const a = -0.9 * u + 0.45 * v * u;
-    return [s * (47 + 3 * u + 41 * Math.sin(a)), 565 + 66 * u - 8 * v * u, 4 + 45 * Math.cos(a)];
-  });
+  const upper = cut([
+    [449, 0, 0, 38],
+    [466, 35, 41, 35],
+    [493, 42, 49, 40],
+    [553, 40, 44, 47],
+    [603, 36, 38, 52, 5],
+    [638, 33, 35, 53, 7],
+    [659, 22, 21, 53, 7],
+    [668, 0, 0, 53, 7]
+  ]);
+  const lower = cut([
+    [605, 0, 0, 53, 7],
+    [618, 27, 30, 53, 7],
+    [639, 33, 36, 53, 7],
+    [660, 35, 36, 56, 4],
+    [721, 34, 33, 64, -4],
+    [751, 30, 29, 68, -4],
+    [767, 21, 23, 67, -2],
+    [769, 0, 0, 67]
+  ]);
+
+  loft(thigh, 'graphite', upper);
+  loft(knee, 'graphite', lower);
+  // Wrap the creases around the same cross-sections as the cloth.
+  function crease(node, rows, y0, y1, a0, a1, spread, back = false) {
+    grid(node, 'cloth', 12, 3, (u, v) => {
+      const y = mix(y0, y1, u);
+      const i = rows.findIndex((row) => row[0] >= y);
+      const prev = rows[i - 1],
+        next = rows[i];
+      const [, w, d, z, x] = prev.map((p, j) => mix(p, next[j], (y - prev[0]) / (next[0] - prev[0])));
+      const a = mix(a0, a1, u) + spread * v * Math.sin(u * 2.68);
+      return [x + s * (w + 0.8) * Math.sin(a), y, z + (back ? -1 : 1) * (d + 0.8) * Math.cos(a)];
+    });
+  }
+  for (const back of [false, true]) {
+    crease(thigh, upper, 551, 637, -0.06, -1.33, 0.59, back);
+    crease(knee, lower, 635, 736, 0.02, 1.47, -0.56, back);
+    crease(knee, lower, 710, 760, 0.72, -1, 0.48, back);
+    crease(thigh, upper, 499, 539, -1.48, -0.41, -0.42, back);
+  }
   loft(
     knee,
     'ink',
@@ -365,7 +372,18 @@ function trousers(root, s, id) {
       9
     );
   }
-  oval(foot, 'accent', 70 * s, 824, -45, 8, 23, 7, 12);
+  loft(
+    foot,
+    'accent',
+    cut([
+      [789, 0, 0, 70, -40],
+      [794, 6, 6, 70, -41],
+      [842, 6, 5, 70, -48],
+      [844, 0, 0, 70, -48]
+    ]),
+    12,
+    0.5
+  );
 }
 export function model() {
   const root = joint(null, 'Rig');

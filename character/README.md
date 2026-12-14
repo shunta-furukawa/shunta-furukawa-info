@@ -10,6 +10,8 @@
 
 ![A案をGLBから描画した四方向](previews/turnaround.png)
 
+[A初版の四方向](https://raw.githubusercontent.com/shunta-furukawa/shunta-furukawa-info/52cb07944202d261a6f33562b23e8dde99b68637/character/previews/turnaround.png) と [初版の動作](https://raw.githubusercontent.com/shunta-furukawa/shunta-furukawa-info/52cb07944202d261a6f33562b23e8dde99b68637/character/previews/movement.png) は同じ撮影条件で比較できます。
+
 ### 変更前 ・ master 02ba42e
 
 ![旧モデルを同じカメラで描画した四方向](previews/before.png)
@@ -42,7 +44,7 @@ hugo --minify
 
 - 四方向は各480 × 900、2倍で描画して縮小。正投影の中心高1.62、縦幅3.50、カメラのZは6。初期ポーズのままY軸を0、−45、−90、180度に回す。白色の平行光2.1と環境光1.7を固定。Aは陰影を色面で描いた unlit 素材。動作比較は手先まで入る縦幅4.25で、時刻は [render.mjs](preview/render.mjs) に固定。
 - 基準画像からRGBのいずれかが16を超えて変わった画素が0.1%を超えると失敗。意図した変更は新旧を目視比較し、承認範囲を確認してから `npm run update --prefix character/preview` で更新する。旧版の before.png は固定。
-- 単体で43メッシュ、38,892三角形、589,892バイト。計測は縦長画面で30フレーム準備後、走行120フレームの描画完了まで。町の描画、通信、タッチ操作、端末負荷は含まない。
+- 単体で43メッシュ、45,384三角形、677,216バイト。計測は縦長画面で30フレーム準備後、走行120フレームの描画完了まで。町の描画、通信、タッチ操作、端末負荷は含まない。
 
 ---
 
