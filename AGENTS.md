@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## キャラクターの変更
+
+- 作業前に [character/DESIGN.md](character/DESIGN.md) と原画 [logo.jpg](themes/shunta-furukawa-info/static/images/logo.jpg)、[avatar.png](themes/shunta-furukawa-info/static/images/world/avatar.png) を実際に開く。実装、旧プレビュー、テストと食い違う場合は logo.jpg を優先する。
+- 承認済みの設定を無断で変更しない。新規設定と正式な変更はオーナーの明示的な承認を得て、対象と版を [変更履歴](character/CHANGELOG.md) に記録する。候補は未承認のまま区別し、デザイン確定前に新モデルを制作しない。
+- 造形・描画・動作の変更は、カメラ、画角、解像度、照明、ポーズをそろえた正面・斜め45度・側面・背面の新旧比較をDraft PRに添付する。原画と縮小表示を目視で照合し、テストの合格だけで品質を判定しない。
+
 ## Project Structure
 
 This repository is a Hugo-based personal portfolio site for `shunta-furukawa.info`, deployed via GitHub Pages.
@@ -33,7 +39,7 @@ Prerequisites: Hugo (extended recommended) and Git.
 
 ## Testing Guidelines
 
-No automated test suite is configured. Validate changes by:
+Run `node --test tests/*.mjs` with Node.js 24. Validate site changes by:
 
 - Running `hugo server -D` and checking key pages (top, posts, story).
 - Running `hugo` to ensure the build completes without errors.

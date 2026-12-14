@@ -7,10 +7,14 @@ import {pavingMaterial,planarUV,plazaLighting,areaMarker} from './plaza-art.js';
 import {WORLD_PATHS} from './explorer-paths.js';
 import {createAvatar} from './explorer-avatar.js';
 import {buildHarbor,createArtifact,artifactImages,setArtifactColor} from './harbor-models.js';
-import {BASE_SIGNS as SIGNS,WORLD_SCALE,WALK_SPEED,RUN_SPEED,SPAWN,movePlayer,movementVector,nearestSign} from './explorer-physics.js';
+import {BASE_SIGNS as SIGNS,WORLD_SCALE,movementSpeed,SPAWN,movePlayer,movementVector,nearestSign} from './explorer-physics.js';
 
-export function createExplorer(host,{onNear,onRead,onPosition,onFailure,onImages=()=>{},onCoin=()=>{},onCoinMiss=()=>{},onFall=()=>{},reduced=false}) {
- const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x111116);host.appendChild(renderer.domElement);
+export async function createExplorer(host,{modelURL,onNear,onRead,onPosition,onFailure,onImages=()=>{},onCoin=()=>{},onCoinMiss=()=>{},onFall=()=>{},reduced=false}) {
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x111116);
+ let avatar;
+ try { avatar=await createAvatar(modelURL); }
+ catch(error){renderer.dispose();throw error;}
+ host.appendChild(renderer.domElement);
  renderer.domElement.setAttribute('aria-label','アバターで歩く3D空間。WASDまたは矢印キーで移動、Fで調べる。');renderer.domElement.tabIndex=0;
  const world=new T.Scene(),environment=new T.Group();world.add(environment);const camera=new T.PerspectiveCamera(52,1,.1,180);const lighting=plazaLighting(world,renderer);
  const palettes={pink:[0xff3b8d,0xba1f60,0xff81b5],white:[0xf1f1f3,0x9c9ca8,0xffffff],gray:[0x51515f,0x333340,0x737384],dark:[0x24242e,0x16161f,0x363644],black:[0x14141c,0x08080e,0x262631]};
@@ -90,11 +94,11 @@ export function createExplorer(host,{onNear,onRead,onPosition,onFailure,onImages
  if(document.fonts?.load)Promise.all([document.fonts.load('900 40px Unbounded','ON AIR 0123456789'),document.fonts.load('900 40px "Zen Kaku Gothic New"','看板'),document.fonts.load('700 40px "Zen Kaku Gothic New"','看板')]).then(()=>{updateExhibits();drawNeon();drawCoins();}).catch(()=>{});
  const conversationCards=Array.from({length:3},()=>box(environment,-10,2,-7,1,.7,.5,'pink'));
  const packets=Array.from({length:12},()=>box(environment,0,0,0,.4,.4,.4,'pink'));
- const avatar=createAvatar(),{player,body,limbs}=avatar;player.position.set(SPAWN.x,0,SPAWN.z);world.add(player);
+ const {player}=avatar;player.position.set(SPAWN.x,0,SPAWN.z);world.add(player);
  const shadow=mesh(world,new T.CircleGeometry(.55,32),'black',0,.012,15);shadow.material=new T.MeshBasicMaterial({color:0x080910,transparent:true,opacity:.20,depthWrite:false});shadow.rotation.x=-Math.PI/2;
  function updateExhibits(){for(const sign of SIGNS){const owned=collected.has(sign.id),seen=visited.has(sign.id),board=boards.get(sign.id),old=board.userData.faces[0].material;old.map.dispose();old.dispose();const material=label(sign,board.userData.index,owned?2:seen?1:!opened||opened.has(sign.id)?0:-1);board.userData.faces.forEach(face=>face.material=material);exhibits.get(sign.id).material=owned?luminousAccent:solids.gray;badges.get(sign.id).visible=false;if(devices.has(sign.id)){const d=devices.get(sign.id);d.light.material=owned?luminousAccent:solids.gray;d.beam.material=owned?beamOn:beamOff;}}}
  const movementFrame=createMovementFrame();let manualUntil=0,walkingTime=0;const manualCamera=()=>{manualUntil=performance.now()+1400;};
- const keys=new Set();let stick={x:0,z:0},yaw=0,pitch=0,reading=false,motionReduced=reduced,running=false,frame=0,last=0,phase=0,time=0,near=null,drag=null,failed=false;
+ const keys=new Set();let stick={x:0,z:0},yaw=0,pitch=0,reading=false,motionReduced=reduced,running=false,frame=0,last=0,time=0,near=null,drag=null,failed=false;
  let lastShore={...SPAWN},fallCooldown=0,missCooldown=0;let jumpState={phase:'ground',y:0,v:0};let jumpBuffer=0;const vel={x:0,z:0};
  // A press just before landing is remembered, and a landing never blocks the next jump.
  function jump(){if(reading)return;if(['ground','land'].includes(jumpState.phase)){jumpBuffer=0;jumpState={phase:'launch',y:0,v:0,delay:.04};}else jumpBuffer=.18;}
@@ -116,14 +120,13 @@ export function createExplorer(host,{onNear,onRead,onPosition,onFailure,onImages
  function resize(){const r=host.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height));camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();first=true;}
  const observer=new ResizeObserver(resize);observer.observe(host);
  function draw(dt){time+=motionReduced?0:dt;
-  let moving=false;if(!reading){if(keys.has('q')||keys.has('e'))manualCamera();if(keys.has('q'))yaw+=dt*1.6;if(keys.has('e'))yaw-=dt*1.6;
+  let moving=false,stepDistance=0;const sprint=keys.has('shift')||running||stick.run;if(!reading){if(keys.has('q')||keys.has('e'))manualCamera();if(keys.has('q'))yaw+=dt*1.6;if(keys.has('e'))yaw-=dt*1.6;
    const ix=stick.x+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),iz=stick.z+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
-   const v=movementVector(ix,iz,movementFrame.resolve(ix,iz,yaw,Boolean(drag)||performance.now()<manualUntil)),speed=keys.has('shift')||running||stick.run?RUN_SPEED:WALK_SPEED,ease=1-Math.exp(-dt*(ix||iz?15:20));vel.x+=(v.x*speed-vel.x)*ease;vel.z+=(v.z*speed-vel.z)*ease;if(!ix&&!iz&&Math.hypot(vel.x,vel.z)<.3)vel.x=vel.z=0;const p=movePlayer(player.position,{x:vel.x*dt,z:vel.z*dt},obstacles,(x,z)=>riverWalkable(x,z,jumpState.y));moving=Math.hypot(p.x-player.position.x,p.z-player.position.z)>.0001;player.position.x=p.x;player.position.z=p.z;
-   if(moving){const angle=Math.atan2(vel.x,vel.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*14);phase+=dt*(speed===RUN_SPEED?16:11);}
+   const v=movementVector(ix,iz,movementFrame.resolve(ix,iz,yaw,Boolean(drag)||performance.now()<manualUntil)),speed=movementSpeed(sprint,jumpState.phase),ease=1-Math.exp(-dt*(ix||iz?15:20));vel.x+=(v.x*speed-vel.x)*ease;vel.z+=(v.z*speed-vel.z)*ease;if(!ix&&!iz&&Math.hypot(vel.x,vel.z)<.3)vel.x=vel.z=0;const p=movePlayer(player.position,{x:vel.x*dt,z:vel.z*dt},obstacles,(x,z)=>riverWalkable(x,z,jumpState.y));stepDistance=Math.hypot(p.x-player.position.x,p.z-player.position.z);moving=stepDistance>.0001;player.position.x=p.x;player.position.z=p.z;
+   if(moving){const angle=Math.atan2(vel.x,vel.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*14);}
   }
   if(!reading){jumpBuffer=Math.max(0,jumpBuffer-dt);if(jumpBuffer>0&&['ground','land'].includes(jumpState.phase))jump();jumpState=jumpStep(jumpState,dt);}player.position.y=jumpState.y;fallCooldown=Math.max(0,fallCooldown-dt);missCooldown=Math.max(0,missCooldown-dt);if(!reading&&jumpState.y<=.08&&waterAt(player.position.x,player.position.z)){player.position.set(lastShore.x,0,lastShore.z);jumpState={phase:'ground',y:0,v:0};clearInput();first=true;if(!fallCooldown){onFall();fallCooldown=1;}}else if(!waterAt(player.position.x,player.position.z,.45)&&jumpState.phase==='ground')lastShore={x:player.position.x,z:player.position.z};
-  const swing=moving?Math.sin(phase)*.6:0;for(const {side,leg,arm} of limbs){leg.rotation.x=swing*side;arm.rotation.x=-swing*side*.8;}body.position.y=moving&&!motionReduced?Math.abs(Math.sin(phase))*.045:0;
-  const airborne=jumpState.phase==='air',crouch=['launch','land'].includes(jumpState.phase);body.scale.set(1,crouch?.88:1,1);if(airborne){for(const {side,leg,arm} of limbs){leg.rotation.x=.35+side*.15;arm.rotation.x=-1.1;arm.rotation.z=side*.18;}}else for(const {arm} of limbs)arm.rotation.z=0;
+  avatar.animate(dt,moving,sprint,jumpState.phase,motionReduced,dt>0?stepDistance/dt:0);
   for(const {value,list,rim,face} of mint){list.forEach((coin,i)=>{const gone=pickedCoins.has(coin.id);if(!gone&&!reading&&canReachCoin(player.position,coin)){pickedCoins.add(coin.id);onCoin(coin.id);}else if(!gone&&!reading&&missCooldown<=0&&jumpState.phase==='ground'&&underCoin(player.position,coin)){missCooldown=5;onCoinMiss(coin.id);}coinTransform.position.set(coin.x,coin.y+(motionReduced?0:Math.sin(time*2.2+coin.id)*.07),coin.z);coinTransform.rotation.set(0,motionReduced?.5:time*(value===10?2.1:1.5)+coin.id,0);coinTransform.scale.setScalar(pickedCoins.has(coin.id)?1e-6:1);coinTransform.updateMatrix();rim.setMatrixAt(i,coinTransform.matrix);face.setMatrixAt(i,coinTransform.matrix);if(value===10){coinTransform.position.y=coin.y+3.6;coinTransform.rotation.set(0,0,0);coinTransform.updateMatrix();pillar.setMatrixAt(i,coinTransform.matrix);}});rim.instanceMatrix.needsUpdate=true;face.instanceMatrix.needsUpdate=true;}pillar.instanceMatrix.needsUpdate=true;
 
   shadow.scale.setScalar(1-jumpState.y*.12);

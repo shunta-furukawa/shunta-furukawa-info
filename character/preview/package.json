@@ -1,0 +1,9 @@
+{
+  "name": "avatar-previews",
+  "private": true,
+  "scripts": { "test": "node render.mjs", "update": "node render.mjs --update" },
+  "devDependencies": {
+    "node-gles-webgl2": "0.5.2",
+    "pngjs": "7.0.0"
+  }
+}

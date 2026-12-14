@@ -1,6 +1,6 @@
 {{/* Easter-egg terminal + mini games */}}
 {{- $skills := slice -}}
-{{- range sort site.Data.skills "weight" -}}
+{{- range sort hugo.Data.skills "weight" -}}
   {{- $items := slice -}}
   {{- range .items -}}
     {{- $items = $items | append (dict "name" .name "years" .years "description" .description) -}}
@@ -9,7 +9,7 @@
 {{- end -}}
 
 {{- $stories := slice -}}
-{{- range $k, $v := site.Data.stories -}}
+{{- range $k, $v := hugo.Data.stories -}}
   {{- $stories = $stories | append (merge $v (dict "key" $k)) -}}
 {{- end -}}
 {{- $stories = sort $stories "key" "desc" -}}
