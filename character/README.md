@@ -2,9 +2,9 @@
 
 **採用済み**　[設定書](DESIGN.md) ・ [全身A](review/a.webp) ・ [顔の拡大図](review/head.webp) ・ [変更履歴](CHANGELOG.md)
 
-## 3D 実装のレビュー
+## 採用した3Dモデル ・ Ver.3
 
-[GLB](../themes/shunta-furukawa-info/assets/models/explorer-a.glb) を探索シーンと同じ Three.js で描画。承認されたのはAのデザイン。立体化した顔・横からの厚み・動きは確認対象。
+[GLB](../themes/shunta-furukawa-info/assets/models/explorer-a.glb) を探索シーンと同じ Three.js で描画。2026-12-14にオーナーがVer.3の造形と動作を承認。
 
 ### A ・ 正面、45度、側面、背面
 
@@ -28,7 +28,7 @@
 
 ![02 歩行と走行](previews/gait-02.png)
 
-### 待機、歩行、走行、ジャンプの試作
+### 待機、歩行、走行、ジャンプ
 
 ![関節の動きと手足の位置](previews/movement.png)
 
