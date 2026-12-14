@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as T from '../themes/shunta-furukawa-info/assets/js/vendor/three.module.js';
-import {createAvatar} from '../themes/shunta-furukawa-info/assets/js/explorer-avatar.js';
-createAvatar({onHeadBuilt({head,face,eyes,hair}){
- const size=new T.Box3().setFromObject(face).getSize(new T.Vector3());
- const hairSize=new T.Box3().setFromObject(hair).getSize(new T.Vector3());
- assert.ok(hairSize.x/size.x>1&&hairSize.x/size.x<1.5,'hair stays close to the skull');
- assert.ok(new T.Box3().setFromObject(eyes[0]).getSize(new T.Vector3()).x/size.x<.12,'small graphic eyes');
- assert.equal(hair.children.length,3,'one cap and two broad sweep shapes');
- for(const mesh of hair.children)assert.ok(mesh.material.isMeshBasicMaterial,'no realistic hair reflections');
- for(const angle of [-.6,0,.6])for(const side of [-1,1]){
-  const target=new T.Vector3(side*.205,-.015,.404).applyMatrix4(head.matrixWorld),out=new T.Vector3(Math.sin(angle),0,Math.cos(angle));
-  assert.ok(eyes.includes(new T.Raycaster(target.clone().addScaledVector(out,3),out.clone().negate()).intersectObject(head,true)[0]?.object),'eyes remain visible from three-quarter views');
- }
-}});
-console.log('Icon identity: white face, small eyes and simple black swept hair, with clear sightlines.');
+import { loadAvatar, sampleHead, url } from './helpers/load-avatar.mjs';
+
+const sample = await sampleHead();
+for (const [x, y, c] of [
+  [100, 114, 'white'],
+  [165, 130, 'white'],
+  [187, 144, 'graphite'],
+  [170, 114, 'ink'],
+  [273, 114, 'white']
+]) {
+  assert.equal(sample(x, y).color, c, 'sweeping quiff with two-tone highlights at ' + x + ',' + y);
+}
+const { player } = await loadAvatar();
+const box = new T.Box3().setFromObject(player, true);
+const chin = player.getObjectByName('Head_white');
+const faceBox = new T.Box3().setFromObject(chin, true);
+// Head_white includes the rim. Measure the chin on the center line of the face.
+assert.ok(faceBox.max.y > 3.18);
+const edge = Array.from({ length: 20 }, (_, i) => i + 275).find((y) => sample(199, y).color === 'outline');
+assert.ok(edge >= 281 && edge <= 287);
+const chinY = ((854 - (edge - 42) * 0.775) * 3.23) / 854;
+assert.ok(Math.abs(box.getSize(new T.Vector3()).y / (box.max.y - chinY) - 4.5) < 0.12);
+assert.ok((await readFile(url)).length < 700 * 1024);

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {createAvatar} from '../themes/shunta-furukawa-info/assets/js/explorer-avatar.js';
-createAvatar({onHeadBuilt({face}){
- const p=face.geometry.attributes.position;
- for(let i=0;i<p.count;i++){
-  const radius=p.getX(i)**2+p.getY(i)**2+p.getZ(i)**2;
-  assert.ok(Math.abs(radius-1)<1e-6,'face is a smooth primitive without sculpted jaw or lip bumps');
- }
- assert.equal(face.material.color.getHexString(),'f5f3f5');
-}});
-console.log('Simple jaw: smooth white oval with no anatomical relief.');
+import { sampleHead } from './helpers/load-avatar.mjs';
+const sample = await sampleHead();
+for (const s of [-1, 1]) {
+  const at = (offset, y) => sample(199 + offset * s, y).color;
+  assert.equal(at(49, 214), 'white', 'full cheek');
+  assert.notEqual(at(49, 265), 'white', 'narrower jaw');
+  assert.equal(at(16, 273), 'white', 'rounded chin');
+}
+assert.equal(sample(199, 280).color, 'white');
+assert.notEqual(sample(199, 288).color, 'white');

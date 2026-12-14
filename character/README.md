@@ -1,6 +1,54 @@
-# キャラクターデザインのレビュー 01
+# 探索アバター A / 1.0
 
-**2026-12-14 ・ オーナー承認待ち**　このページのA・Bは2Dの候補です。新モデルの制作、サイトへの組み込み、公開は行っていません。
+**採用済み**　[設定書](DESIGN.md) ・ [全身A](review/a.webp) ・ [顔の拡大図](review/head.webp) ・ [変更履歴](CHANGELOG.md)
+
+## 3D 実装のレビュー
+
+[GLB](../themes/shunta-furukawa-info/assets/models/explorer-a.glb) を探索シーンと同じ Three.js で描画。承認されたのはAのデザイン。立体化した顔・横からの厚み・動きは確認対象。
+
+### A ・ 正面、45度、側面、背面
+
+![A案をGLBから描画した四方向](previews/turnaround.png)
+
+### 変更前 ・ master 02ba42e
+
+![旧モデルを同じカメラで描画した四方向](previews/before.png)
+
+### 待機、歩行、走行、ジャンプの試作
+
+![関節の動きと手足の位置](previews/movement.png)
+
+### 縦長画面での見え方
+
+390 × 844、画角52度、距離10.5、高さ7.8。右はアクセント変更例。背景を省いた単体描画で、実機検証は別途必要。
+
+![縦長画面での正面、斜めと青に変更した背面](previews/portrait.png)
+
+### 制作と検証
+
+編集元は [model](model) の専用曲面、輪郭、配色と関節の定義。各部を関節ノードに固定し、脚の角度を足首の軌道から計算してクリップに記録する。表情は固定。袖・かかと・バッグが共有する accent だけを実行時に変更する。Hugo は生成済みの GLB をハッシュ付きで配信する。通常のサイトビルドに制作ツールのインストールは不要。
+
+リポジトリ直下で実行する。Node.js 24、Linux x64 の ANGLE / Mesa llvmpipe で確認。
+
+```sh
+npm ci --prefix character/model
+npm run build --prefix character/model
+node --test tests/*.mjs
+npm ci --prefix character/preview
+npm test --prefix character/preview
+node character/preview/benchmark.mjs
+hugo --minify
+```
+
+- 四方向は各480 × 900、2倍で描画して縮小。正投影の中心高1.62、縦幅3.50、カメラのZは6。初期ポーズのままY軸を0、−45、−90、180度に回す。白色の平行光2.1と環境光1.7を固定。Aは陰影を色面で描いた unlit 素材。動作比較は手先まで入る縦幅4.25で、時刻は [render.mjs](preview/render.mjs) に固定。
+- 基準画像からRGBのいずれかが16を超えて変わった画素が0.1%を超えると失敗。意図した変更は新旧を目視比較し、承認範囲を確認してから `npm run update --prefix character/preview` で更新する。旧版の before.png は固定。
+- 単体で43メッシュ、38,892三角形、589,892バイト。計測は縦長画面で30フレーム準備後、走行120フレームの描画完了まで。町の描画、通信、タッチ操作、端末負荷は含まない。
+
+---
+
+## レビュー 01 提案時の記録
+
+**以下は承認前の比較記録です。**　このページのA・Bは2Dの候補です。新モデルの制作、サイトへの組み込み、公開は行っていません。
 
 ## 1. 原画と同じ顔に見えるか
 
@@ -42,7 +90,7 @@
 
 「顔は拡大図、体格はA、衣装とバッグは図の通り。動きは保留」のように選べます。原画にない部分は明示的に選ばれた範囲だけを採用します。フード内部の後ろ髪、指の細部や実寸の身長は未決定です。
 
-- [Character Design Bible 草案](DESIGN.md)
+- [Character Design Bible](DESIGN.md)
 - [実装・テスト・技術比較](review/notes.md)
 - [作画指示の記録](review/prompts.md)
 - [変更履歴](CHANGELOG.md)
