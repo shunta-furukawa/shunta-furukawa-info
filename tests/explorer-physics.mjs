@@ -11,5 +11,5 @@ for(const s of SIGNS){assert.equal(nearestSign({x:s.x,z:s.z+2}).id,s.id);assert.
 console.log('Explorer: movement, camera-relative direction, collision, sliding, boundary and all 13 sign interaction ranges passed.');
 
 assert.equal(WORLD_RADIUS,35*WORLD_SCALE);
-assert.equal(WALK_SPEED,8);assert.equal(RUN_SPEED,13);
+assert.ok(WALK_SPEED>0 && WALK_SPEED<RUN_SPEED);assert.equal(RUN_SPEED,13);
 SIGNS.forEach((s,i)=>{assert.equal(s.x,BASE_SIGNS[i].x*WORLD_SCALE);assert.equal(s.z,BASE_SIGNS[i].z*WORLD_SCALE);});

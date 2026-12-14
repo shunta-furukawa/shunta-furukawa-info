@@ -58,3 +58,28 @@ for (const [i, angle] of [0, -45, 180].entries()) {
   PNG.bitblt(portrait.frame(chase), strip, 0, 0, 390, 844, i * 390, 0);
 }
 check('portrait', strip);
+
+// Compare matched gait phases, not wall-clock time: cadence changes between versions.
+const gaitStudio = studio(504, 640, 2);
+const sideCamera = gaitStudio.ortho(1.61, 3.77);
+const gaitSheet = new PNG({ width: 2016, height: 1280 });
+for (const [row, run] of [false, true].entries()) {
+  const gait = await loadAvatar();
+  gaitStudio.scene.add(gait.player);
+  const period = run ? 0.56 : 0.86;
+  for (let k = 0; k < (run ? 135 : 108); k++) gait.animate(period / 100, true, run, 'ground', false);
+  for (const [column, angle] of [0, -45, -90, 180].entries()) {
+    gait.player.rotation.y = (angle * Math.PI) / 180;
+    const tile = gaitStudio.frame(sideCamera);
+    // Mark the floor below the projected origin without covering the soles.
+    for (let y = 594; y < 640; y++)
+      for (let x = 0; x < 504; x++) {
+        const k = (y * 504 + x) * 4;
+        if (tile.data[k] === 221 && tile.data[k + 1] === 224 && tile.data[k + 2] === 229)
+          for (let c = 0; c < 3; c++) tile.data[k + c] -= y === 594 ? 48 : 12;
+      }
+    PNG.bitblt(tile, gaitSheet, 0, 0, 504, 640, 504 * column, 640 * row);
+  }
+  gaitStudio.scene.remove(gait.player);
+}
+check('gait-03', gaitSheet);

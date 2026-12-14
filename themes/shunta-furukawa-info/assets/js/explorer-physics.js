@@ -2,8 +2,14 @@ import catalog from './harbor-catalog.json' with {type:'json'};
 // Shared, deterministic movement rules. Coordinates are horizontal world units.
 export const WORLD_SCALE=1.6;
 export const WORLD_RADIUS=35*WORLD_SCALE;
-export const WALK_SPEED=8;
+export const WALK_SPEED=3.05;
+// Preserve the original horizontal reach across the river after slowing the walk.
+export const JUMP_SPEED=8;
 export const RUN_SPEED=13;
+export function movementSpeed(sprint,phase){
+ if(sprint)return RUN_SPEED;
+ return phase==='launch'||phase==='air'?JUMP_SPEED:WALK_SPEED;
+}
 export const SPAWN={x:0,z:21*WORLD_SCALE};
 export const PLAYER_RADIUS=.48;
 export const BASE_SIGNS=catalog;

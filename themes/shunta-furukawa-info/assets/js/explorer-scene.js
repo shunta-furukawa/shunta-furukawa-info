@@ -7,7 +7,7 @@ import {pavingMaterial,planarUV,plazaLighting,areaMarker} from './plaza-art.js';
 import {WORLD_PATHS} from './explorer-paths.js';
 import {createAvatar} from './explorer-avatar.js';
 import {buildHarbor,createArtifact,artifactImages,setArtifactColor} from './harbor-models.js';
-import {BASE_SIGNS as SIGNS,WORLD_SCALE,WALK_SPEED,RUN_SPEED,SPAWN,movePlayer,movementVector,nearestSign} from './explorer-physics.js';
+import {BASE_SIGNS as SIGNS,WORLD_SCALE,movementSpeed,SPAWN,movePlayer,movementVector,nearestSign} from './explorer-physics.js';
 
 export async function createExplorer(host,{modelURL,onNear,onRead,onPosition,onFailure,onImages=()=>{},onCoin=()=>{},onCoinMiss=()=>{},onFall=()=>{},reduced=false}) {
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x111116);
@@ -120,13 +120,13 @@ export async function createExplorer(host,{modelURL,onNear,onRead,onPosition,onF
  function resize(){const r=host.getBoundingClientRect();renderer.setSize(Math.max(1,r.width),Math.max(1,r.height));camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix();first=true;}
  const observer=new ResizeObserver(resize);observer.observe(host);
  function draw(dt){time+=motionReduced?0:dt;
-  let moving=false;const sprint=keys.has('shift')||running||stick.run;if(!reading){if(keys.has('q')||keys.has('e'))manualCamera();if(keys.has('q'))yaw+=dt*1.6;if(keys.has('e'))yaw-=dt*1.6;
+  let moving=false,stepDistance=0;const sprint=keys.has('shift')||running||stick.run;if(!reading){if(keys.has('q')||keys.has('e'))manualCamera();if(keys.has('q'))yaw+=dt*1.6;if(keys.has('e'))yaw-=dt*1.6;
    const ix=stick.x+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),iz=stick.z+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
-   const v=movementVector(ix,iz,movementFrame.resolve(ix,iz,yaw,Boolean(drag)||performance.now()<manualUntil)),speed=sprint?RUN_SPEED:WALK_SPEED,ease=1-Math.exp(-dt*(ix||iz?15:20));vel.x+=(v.x*speed-vel.x)*ease;vel.z+=(v.z*speed-vel.z)*ease;if(!ix&&!iz&&Math.hypot(vel.x,vel.z)<.3)vel.x=vel.z=0;const p=movePlayer(player.position,{x:vel.x*dt,z:vel.z*dt},obstacles,(x,z)=>riverWalkable(x,z,jumpState.y));moving=Math.hypot(p.x-player.position.x,p.z-player.position.z)>.0001;player.position.x=p.x;player.position.z=p.z;
+   const v=movementVector(ix,iz,movementFrame.resolve(ix,iz,yaw,Boolean(drag)||performance.now()<manualUntil)),speed=movementSpeed(sprint,jumpState.phase),ease=1-Math.exp(-dt*(ix||iz?15:20));vel.x+=(v.x*speed-vel.x)*ease;vel.z+=(v.z*speed-vel.z)*ease;if(!ix&&!iz&&Math.hypot(vel.x,vel.z)<.3)vel.x=vel.z=0;const p=movePlayer(player.position,{x:vel.x*dt,z:vel.z*dt},obstacles,(x,z)=>riverWalkable(x,z,jumpState.y));stepDistance=Math.hypot(p.x-player.position.x,p.z-player.position.z);moving=stepDistance>.0001;player.position.x=p.x;player.position.z=p.z;
    if(moving){const angle=Math.atan2(vel.x,vel.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*14);}
   }
   if(!reading){jumpBuffer=Math.max(0,jumpBuffer-dt);if(jumpBuffer>0&&['ground','land'].includes(jumpState.phase))jump();jumpState=jumpStep(jumpState,dt);}player.position.y=jumpState.y;fallCooldown=Math.max(0,fallCooldown-dt);missCooldown=Math.max(0,missCooldown-dt);if(!reading&&jumpState.y<=.08&&waterAt(player.position.x,player.position.z)){player.position.set(lastShore.x,0,lastShore.z);jumpState={phase:'ground',y:0,v:0};clearInput();first=true;if(!fallCooldown){onFall();fallCooldown=1;}}else if(!waterAt(player.position.x,player.position.z,.45)&&jumpState.phase==='ground')lastShore={x:player.position.x,z:player.position.z};
-  avatar.animate(dt,moving,sprint,jumpState.phase,motionReduced);
+  avatar.animate(dt,moving,sprint,jumpState.phase,motionReduced,dt>0?stepDistance/dt:0);
   for(const {value,list,rim,face} of mint){list.forEach((coin,i)=>{const gone=pickedCoins.has(coin.id);if(!gone&&!reading&&canReachCoin(player.position,coin)){pickedCoins.add(coin.id);onCoin(coin.id);}else if(!gone&&!reading&&missCooldown<=0&&jumpState.phase==='ground'&&underCoin(player.position,coin)){missCooldown=5;onCoinMiss(coin.id);}coinTransform.position.set(coin.x,coin.y+(motionReduced?0:Math.sin(time*2.2+coin.id)*.07),coin.z);coinTransform.rotation.set(0,motionReduced?.5:time*(value===10?2.1:1.5)+coin.id,0);coinTransform.scale.setScalar(pickedCoins.has(coin.id)?1e-6:1);coinTransform.updateMatrix();rim.setMatrixAt(i,coinTransform.matrix);face.setMatrixAt(i,coinTransform.matrix);if(value===10){coinTransform.position.y=coin.y+3.6;coinTransform.rotation.set(0,0,0);coinTransform.updateMatrix();pillar.setMatrixAt(i,coinTransform.matrix);}});rim.instanceMatrix.needsUpdate=true;face.instanceMatrix.needsUpdate=true;}pillar.instanceMatrix.needsUpdate=true;
 
   shadow.scale.setScalar(1-jumpState.y*.12);

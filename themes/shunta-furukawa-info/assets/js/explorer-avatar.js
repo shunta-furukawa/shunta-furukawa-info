@@ -1,3 +1,4 @@
+import { WALK_SPEED, RUN_SPEED } from './explorer-physics.js';
 import * as T from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 
@@ -29,8 +30,29 @@ export async function createAvatar(source) {
     action.setEffectiveWeight(name === 'Idle' ? 1 : 0).play();
     actions.set(name, action);
   }
+  // Blending rotations shortens the step but can also push the heel through
+  // the floor. Check the two outsole pivots only during a gait transition.
+  const ankles = ['AnkleL', 'AnkleR'].map((name) => body.getObjectByName(name));
+  const unit = 3.23 / 854;
+  const origin = new T.Vector3();
+  const sole = new T.Vector3();
+  function clearFloor() {
+    player.getWorldPosition(origin);
+    let low = 0;
+    for (const foot of ankles) {
+      foot.updateWorldMatrix(true, false);
+      for (const z of [-44, 112]) {
+        sole.set(0, -77 * unit, z * unit).applyMatrix4(foot.matrixWorld);
+        low = Math.min(low, sole.y - origin.y);
+      }
+    }
+    body.position.y = -low;
+  }
   let previous = 'Idle';
-  function animate(dt, moving, running, jumpPhase, reduced) {
+  function animate(dt, moving, running, jumpPhase, reduced, speed = running ? RUN_SPEED : WALK_SPEED) {
+    // Slow the cadence as velocity eases in/out, including analog input and sliding.
+    const pace = Math.min(1, speed / (running ? RUN_SPEED : WALK_SPEED));
+    const stride = Math.min(1, Math.sqrt(pace));
     const pose = jumpPhase === 'air' ? 'Jump' : moving ? (running ? 'Run' : 'Walk') : 'Idle';
     const active = actions.get(pose);
     if (pose !== previous) {
@@ -44,8 +66,19 @@ export async function createAvatar(source) {
       previous = pose;
     }
     const blend = reduced || pose === 'Jump' ? 1 : 1 - Math.exp(-22 * dt);
+    const locomotion = pose === 'Walk' || pose === 'Run';
     for (const action of actions.values()) {
-      const goal = action === active ? 1 : 0;
+      const goal = locomotion
+        ? action === active
+          ? stride
+          : action === actions.get('Idle')
+            ? 1 - stride
+            : 0
+        : Number(action === active);
+      if (action === actions.get('Walk') || action === actions.get('Run')) {
+        // Both clips follow the same foot phase during the crossfade.
+        action.timeScale = locomotion ? (stride * action.getClip().duration) / active.getClip().duration : 0;
+      }
       const weight = T.MathUtils.lerp(action.weight, goal, blend);
       action.setEffectiveWeight(Math.abs(weight - goal) < 0.001 ? goal : weight);
       action.paused = action.weight === 0 || (reduced && pose === 'Idle');
@@ -53,6 +86,8 @@ export async function createAvatar(source) {
     if (reduced && pose === 'Idle') active.time = 0;
     body.scale.y = !reduced && (jumpPhase === 'launch' || jumpPhase === 'land') ? 0.94 : 1;
     mixer.update(dt);
+    body.position.y = 0;
+    if (active.weight < 1 && jumpPhase === 'ground') clearFloor();
   }
   function setAccent(color) {
     for (const material of accent) material.color.set(color);
