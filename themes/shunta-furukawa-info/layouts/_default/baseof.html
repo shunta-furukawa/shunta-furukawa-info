@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="{{ site.Language.LanguageCode }}" dir="{{ or site.Language.LanguageDirection `ltr` }}">
 <head>{{ partial "head.html" . }}</head>
-<body class="avatar-site{{ if or .IsHome (eq .Type "story") }} world-page{{ else }} world-document{{ end }}">
-{{ partial "world-header.html" . }}
+<body class="avatar-site{{ if in (slice "harbor" "story") .Type }} world-page{{ else }} world-document{{ end }}">
+{{ if not .IsHome }}{{ partial "world-header.html" . }}{{ end }}
 <main id="main">{{ block "main" . }}{{ end }}</main>
-{{ if not (or .IsHome (eq .Type "story")) }}<footer class="world-document-footer"><a href="/#map">← マップへ戻る</a><span>© {{ now.Year }} Shunta Furukawa</span></footer>{{ end }}
+{{ if not (or .IsHome (in (slice "harbor" "story") .Type)) }}<footer class="world-document-footer"><a href="/#map">← マップへ戻る</a><span>© {{ now.Year }} Shunta Furukawa</span></footer>{{ end }}
 </body></html>

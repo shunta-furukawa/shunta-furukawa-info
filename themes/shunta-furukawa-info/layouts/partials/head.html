@@ -73,11 +73,16 @@
 <script type="application/ld+json">{{ $person | jsonify | safeJS }}</script>
 {{- end }}
 
+{{ if .IsHome }}
+{{ with resources.Get "css/rooms.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
+{{ with resources.Get "js/rooms.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}<script defer src="{{ .RelPermalink }}"></script>{{ end }}
+{{ else }}
 {{ range slice "css/main.css" "css/knowledge.css" "css/writings.css" "css/notfound.css" "css/avatar-world.css" "css/world-theme.css" }}
 {{ with resources.Get . | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous">{{ end }}
 {{ end }}
-{{ if or .IsHome (eq .Type "story") }}
+{{ if in (slice "harbor" "story") .Type }}
 {{ with resources.Get "js/avatar-world.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}<script src="{{ .RelPermalink }}" defer integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>{{ end }}
 {{ else }}
 {{ with resources.Get "js/knowledge-rtb.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}<script src="{{ .RelPermalink }}" defer integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>{{ end }}
+{{ end }}
 {{ end }}

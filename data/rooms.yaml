@@ -1,0 +1,61 @@
+rooms:
+  - { id: career, en: CAREER, title: 経歴, hint: 仕事と学びの歩み, color: '#70e3d4' }
+  - { id: works, en: WORKS, title: 作品・実績, hint: 作ったものと担当範囲, color: '#ff9b73' }
+  - { id: skills, en: SKILLS, title: スキル, hint: 技術とその使い道, color: '#a0bbff' }
+  - { id: feed, en: FEED, title: 日々の発信, hint: つぶやきと技術記事, color: '#f3d875' }
+  - { id: playroom, en: PLAYROOM, title: 遊びの部屋, hint: リズムゲームと港町, color: '#fc8eda' }
+eras:
+  - { id: '200906', label: 保守・テスト, skills: [pm] }
+  - { id: '200912', label: モバイルアプリ, skills: [design, frontend, pm] }
+  - { id: '201309', label: システムデザイン, skills: [language, design] }
+  - { id: '201510', label: マーケティング, skills: [frontend, pm] }
+  - { id: '201811', label: 広告配信基盤, skills: [backend, pm] }
+works:
+  - id: live
+    era: '201811'
+    label: ライブ配信
+    title: 大型ライブの広告配信
+    subject: 新しい視聴形態に合わせた動画広告の配信機能。
+    role: 配信仕様の策定、マスタ連携、関係者との調整
+    source: _1_liveevent
+    skills: [backend, pm]
+  - id: scale
+    era: '201811'
+    label: 負荷検証
+    title: 広告配信基盤の負荷試験
+    subject: 大型案件を迎える前に、配信基盤がどこまで負荷に耐えられるかを確かめる検証環境。
+    role: 試験設計、負荷試験の実行、キャパシティの見積もり
+    source: _2_loadtest
+    skills: [backend]
+  - id: delivery
+    era: '201811'
+    label: 基盤改善
+    title: インフラとデプロイの自動化
+    subject: 広告配信システムのインフラ構成とリリース手順をコードで管理する仕組み。
+    role: IaCツールとCDパイプラインへの移行、再発防止策の実装
+    source: _3_modernization
+    skills: [backend, other]
+  - id: marketing
+    era: '201510'
+    label: データ活用
+    title: 企業向けマーケティングツール
+    subject: 利用者の属性に応じて、企業が届ける情報を出し分けるツール。
+    role: 属性データを使う機能の設計・開発、プロジェクトリーダー
+    result: 複数の機能を一つのシステムに統合。関係部門と外部パートナーの間で開発を調整しました。
+    skills: [pm, backend]
+  - id: mobile
+    era: '200912'
+    label: ゲームUI
+    title: ネットワーク対応のゲームアプリ
+    subject: 既存タイトルの続編として開発された、ネットワーク機能を持つモバイルゲーム。
+    role: 画面設計・機能デザイン
+    result: 画面の見た目から、プレイヤーが機能を使いゲームを進めるまでの流れを設計しました。
+    skills: [design]
+  - id: portfolio
+    label: 個人制作
+    title: このポートフォリオ
+    subject: オリジナルのアバターで歩ける、ブラウザ上のポートフォリオです。
+    role: 企画、キャラクターの方向性、体験の設計
+    result: Hugoで文章を生成し、Three.jsで3D空間を描画。キャラクターの設定と動きは、同じ視点で比較できるようにしています。
+    url: https://github.com/shunta-furukawa/shunta-furukawa-info
+    skills: [frontend, design]

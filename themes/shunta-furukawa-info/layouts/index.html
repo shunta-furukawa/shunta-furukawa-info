@@ -1,1 +1,134 @@
-{{ define "main" }}{{ partial "world-experience.html" (dict "page" . "initial" "map") }}{{ end }}
+{{ define "main" }}
+{{ $data := hugo.Data.rooms }}
+{{ $scene := resources.Get "js/room-stage.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint }}
+{{ $model := resources.Get "models/explorer-a.glb" | fingerprint }}
+<header class="mast">
+  <a class="identity" href="#lobby"><img src="/images/world/avatar.png" alt="" width="48" height="48"><b>SHUNTA FURUKAWA<small>AD PLATFORM ENGINEER</small></b></a>
+  <button id="reading" hidden>読むモード</button>
+  <a href="#contact">{{ partial "ui-icon.html" "send" }} 連絡する</a>
+</header>
+<nav class="rail" aria-label="部屋を選ぶ">
+  <a href="#lobby">{{ partial "ui-icon.html" "home" }} ロビー</a>
+  {{ range $i,$r := $data.rooms }}<a href="#{{ .id }}" style="--tint:{{ .color | safeCSS }}"><small>0{{ add 1 $i }}</small>{{ .title }}</a>{{ end }}
+</nav>
+<div class="layout">
+  <div id="stage" data-scene="{{ $scene.RelPermalink }}" data-model="{{ $model.RelPermalink }}" hidden>
+    <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。左右キーで移動、Shiftでダッシュ、スペースでジャンプ、Fで調べる"></div>
+    <div class="hud"><span id="place"></span><a id="guide" href="#tutorial">操作ガイド</a></div>
+    <div class="pad">
+      <button data-key="left" aria-label="左へ">←</button><button data-key="right" aria-label="右へ">→</button>
+      <button data-key="run" aria-label="ダッシュ">{{ partial "ui-icon.html" "dash" }}</button>
+      <button data-key="jump" aria-label="ジャンプ">{{ partial "ui-icon.html" "jump" }}</button>
+      <button id="inspect">調べる</button>
+    </div>
+  </div>
+  <div id="pages">
+    <p id="notice" role="status" hidden></p>
+    <section id="tutorial" data-room="TUTORIAL">
+      <p class="kicker">00　 /　 HOW TO PLAY</p>
+      <h2>まずは、歩いてみよう。</h2>
+      <p>右の光るチップを拾って、ロビーの扉へ。操作は画面のボタンでも試せます。</p>
+      <ol id="steps">
+        <li data-task="move">左右に移動 <kbd>← →</kbd></li>
+        <li data-task="run">移動しながらダッシュ <kbd>Shift</kbd></li>
+        <li data-task="jump">ジャンプ <kbd>Space</kbd></li>
+        <li data-task="chip">チップに重なって拾う</li>
+        <li data-task="door">扉の前で「入る」 <kbd>F</kbd></li>
+      </ol>
+      <a class="primary" id="skip" href="#lobby">スキップしてロビーへ →</a>
+    </section>
+    <section id="lobby" data-room="LOBBY">
+      <p class="kicker">LOBBY　 /　 TOKYO, JAPAN</p>
+      <h1>Shunta Furukawa</h1>
+      <p>ABEMAで広告配信基盤のバックエンドを開発しています。モバイルゲームの画面設計から、ライブ配信を支えるシステムの設計・運用まで携わってきました。</p>
+      <div class="directory">
+      {{ range $i,$r := $data.rooms }}
+        <a data-stop="{{ .en }}" href="#{{ .id }}" style="--tint:{{ .color | safeCSS }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><span>{{ .hint }}</span><b>↗</b></a>
+      {{ end }}
+      </div>
+      <a class="text" href="#contact">お問い合わせ →</a>
+    </section>
+    {{ range $i,$room := $data.rooms }}
+    <section id="{{ .id }}" data-room="{{ .en }}" style="--tint:{{ .color | safeCSS }}">
+      <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
+      <h2>{{ .title }}</h2>
+      {{ if eq .id "career" }}
+      <p>2009年からの仕事と学び。年代を選ぶと、その頃の担当や作品を読めます。</p>
+      {{ range $data.eras }}
+        {{ $era := . }}{{ $story := index hugo.Data.stories (printf "_%s" .id) }}
+        <article id="career-{{ .id }}" data-stop="{{ substr .id 0 4 }} · {{ .label }}" data-tab="{{ .label }}">
+          <small>{{ $story.period }}</small><h3>{{ $story.title }}</h3>
+          <p>{{ index $story.descriptions 0 }}</p>
+          {{ if gt (len $story.descriptions) 1 }}<details><summary>当時の仕事と学びをもっと読む</summary>{{ range after 1 $story.descriptions }}<p>{{ . }}</p>{{ end }}</details>{{ end }}
+          <div class="links">{{ range where $data.works "era" $era.id }}<a href="#works-{{ .id }}">作品 / {{ .label }}</a>{{ end }}
+          {{ range .skills }}<a href="#skills-{{ . }}">{{ (index hugo.Data.skills .).category }}</a>{{ end }}</div>
+        </article>
+      {{ end }}
+      {{ else if eq .id "works" }}
+      <p>開発したものと、その中で私が担当した範囲をまとめました。</p>
+      {{ range $n,$work := $data.works }}
+        <article id="works-{{ .id }}" data-stop="{{ .label }}" data-tab="{{ .label }}">
+          <small>{{ with .era }}{{ (index hugo.Data.stories (printf "_%s" .)).period }} の仕事{{ else }}PERSONAL PROJECT{{ end }}</small>
+          <h3>{{ .title }}</h3><p>{{ .subject }}</p>
+          <h4>担当したこと</h4><p>{{ .role }}</p>
+          <h4>取り組みと成果</h4><p>{{ with .source }}{{ (index hugo.Data.highlights .).summary }}{{ else }}{{ .result }}{{ end }}</p>
+          <div class="links">
+            {{ with .era }}<a href="#career-{{ . }}">この時期の経歴</a>{{ end }}
+            {{ range .skills }}<a href="#skills-{{ . }}">{{ (index hugo.Data.skills .).category }}</a>{{ end }}
+            {{ with .url }}<a href="{{ . }}">ソースコード ↗</a>{{ end }}
+          </div>
+        </article>
+      {{ end }}
+      {{ else if eq .id "skills" }}
+      <p>分野を選ぶと、使い道と経験年数の目安、その分野に関わる仕事が見られます。</p>
+      {{ range $weight := seq (len hugo.Data.skills) }}{{ range $key,$group := hugo.Data.skills }}{{ if eq .weight $weight }}
+        <article id="skills-{{ $key }}" data-stop="{{ .category }}" data-tab="{{ .category }}">
+          <h3>{{ .category }}</h3>
+          {{ range .items }}<div class="skill"><b>{{ .name }}</b><small>約{{ .years }}年</small><p>{{ .description }}</p></div>{{ end }}
+          <h4>この分野に関連する作品・経歴</h4>
+          <div class="links">{{ range $data.works }}{{ if in .skills $key }}<a href="#works-{{ .id }}">{{ .label }}</a>{{ end }}{{ end }}
+          {{ range $data.eras }}{{ if in .skills $key }}<a href="#career-{{ .id }}">{{ .label }}</a>{{ end }}{{ end }}</div>
+        </article>
+      {{ end }}{{ end }}{{ end }}
+      {{ else if eq .id "feed" }}
+        <article id="feed-x" data-stop="X" data-tab="つぶやき">
+          <h3>{{ site.Params.twitter_handle }}</h3><p>日々のつぶやきはXに投稿しています。</p>
+          <a class="primary" href="{{ site.Params.social.x }}" target="_blank" rel="noopener noreferrer">Xで投稿を見る ↗</a>
+          <button hidden id="timeline">このページで投稿を読み込む</button><small>表示するとXに接続します。</small>
+          <div id="tweets"></div>
+        </article>
+        <article id="feed-zenn" data-stop="ZENN" data-tab="技術記事">
+          <h3>技術記事と解説</h3>
+          {{ range first 5 (partial "writings_fetch.html" .) }}<a class="row" href="{{ .url }}"><small>{{ .date }}</small>{{ .title }} ↗</a>{{ end }}
+          <a class="row" href="{{ site.Params.social.zenn }}">Zennの投稿一覧 ↗</a>
+          {{ with site.GetPage "/knowledge" }}{{ range .Pages }}<a class="row" href="{{ .RelPermalink }}">{{ .Title }} →</a>{{ end }}{{ end }}
+          <a class="row" href="/harbor/#philosophy">広告の届け方を試す →</a>
+        </article>
+        <article id="feed-github" data-stop="GITHUB" data-tab="開発活動">
+          <h3>公開リポジトリ</h3><a class="row" href="{{ site.Params.social.github }}">GitHubの活動を見る ↗</a>
+          <a class="row" href="{{ site.Params.social.github }}/shunta-furukawa-info">このサイトの開発記録 ↗</a>
+        </article>
+      {{ else }}
+        <article id="playroom-beat" data-stop="BEAT" data-tab="リズム">
+          <h3>Beat Line</h3><p>流れてくるピンクの音符が白い線に重なったら、タップまたはスペースキー。全12拍です。</p>
+          <div id="beat" hidden><div id="lane"></div><button class="primary" id="hit">スタート</button><output id="score" aria-live="polite"></output></div>
+          <noscript>プレイにはJavaScriptが必要です。</noscript>
+        </article>
+        <article id="playroom-harbor" data-stop="HARBOR" data-tab="港町">
+          <h3>港町の探索</h3><p>走って、川を飛び越え、コインやアイテムを集める旧マップ。以前のセーブデータで続きから遊べます。</p>
+          <a class="primary" href="/harbor/">港町で遊ぶ →</a>
+        </article>
+        <a class="text" href="#contact">感想を送る →</a>
+      {{ end }}
+    </section>
+    {{ end }}
+    <section id="contact" data-room="CONTACT">
+      <p class="kicker">CONTACT</p><h2>連絡先</h2>
+      <p>仕事についてのご相談や、このサイトの感想はこちらからどうぞ。</p>
+      <a data-stop="MAIL" class="row" href="mailto:{{ site.Params.contact_email }}">{{ site.Params.contact_email }} ↗</a>
+      <a data-stop="LINKEDIN" class="row" href="{{ site.Params.social.linkedin }}">LinkedIn ↗</a><a data-stop="X" class="row" href="{{ site.Params.social.x }}">X ↗</a>
+    </section>
+    <a class="back" href="#lobby">← ロビーに戻る</a>
+  </div>
+</div>
+{{ end }}
