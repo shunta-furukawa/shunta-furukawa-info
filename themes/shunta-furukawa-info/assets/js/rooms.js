@@ -226,8 +226,8 @@ function show(section, title, paused = false) {
 function menu() {
   if (!stage.hidden && !panel.open) linkTo('menu');
 }
-function loadRoom() {
-  if (game && !stage.hidden) game.enter(room, lists.get(room), accent);
+function loadRoom(previousId) {
+  if (game && !stage.hidden) game.enter(room, lists.get(room), accent, previousId);
 }
 // In low-power mode each numbered spot still takes a deliberate search.
 function searchRoom() {
@@ -272,6 +272,7 @@ function route() {
     : target?.matches('section[data-src]')
       ? target
       : home;
+  const previousId = room?.id;
   const changed = room !== next;
   room = next;
   if (room.id !== 'tutorial') save('visited', 'yes');
@@ -286,7 +287,7 @@ function route() {
       tip.textContent = matchMedia('(pointer:coarse)').matches
         ? '左下のスティックでチップを拾おう'
         : 'W A S D  ／  矢印キーでチップを拾おう';
-    loadRoom();
+    loadRoom(previousId);
   }
   document.title = room.dataset.room + ' | Shunta Furukawa';
   byId('receipt').hidden = true;

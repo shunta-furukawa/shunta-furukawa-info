@@ -385,7 +385,7 @@ export async function createStage(
   }
 
   // Only the latest navigation can publish a scene. GLTF parsing can outlive fetch.
-  async function enter(section, items, color) {
+  async function enter(section, items, color, previousId) {
     leave();
     room = section.id;
     camera.fov = 52;
@@ -413,6 +413,7 @@ export async function createStage(
           T,
           paint,
           model: gltf.scene,
+          previousId,
           items,
           color: accent,
         });
