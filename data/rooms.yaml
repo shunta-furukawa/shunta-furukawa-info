@@ -59,3 +59,14 @@ works:
     result: Hugoで文章を生成し、Three.jsで3D空間を描画。キャラクターの設定と動きは、同じ視点で比較できるようにしています。
     url: https://github.com/shunta-furukawa/shunta-furukawa-info
     skills: [frontend, design]
+
+workshop:
+  - skills: [backend, other]
+    title: サーバー開発 × Docker
+    text: Goで書いたサーバーを、ほかの開発者の手元でも同じ条件で動かすにはどうするか。Dockerで実行環境をまとめると、手元と自動テストの環境の違いで起きる不具合を減らせます。
+  - skills: [frontend, design]
+    title: 画面設計 × フロントエンド開発
+    text: このサイトでは、探索中は広場が見渡せて、記録を読むときは文章に集中できるようにしました。メニューを開くと移動が止まり、閉じると同じ場所から再開できます。
+  - skills: [pm, language]
+    title: プロジェクト管理 × 英語
+    text: 複数の国のメンバーで進める開発では、会話のあとに「誰が、いつまでに、何をするか」を英語で書き残すと、会議に参加できなかった人も次の作業を確認できます。

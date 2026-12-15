@@ -79,6 +79,9 @@ function hint(text) {
 function updateItems() {
   for (const item of souvenirs)
     byId(item.id).dataset.locked = String(!bag.has(item.id));
+  for (const note of all('[data-pair]'))
+    note.hidden =
+      !bag.has(note.dataset.pair) || !bag.has(note.closest('article').id);
   for (const a of all('.links a[href^="#"]'))
     a.hidden = !bag.has(a.hash.slice(1));
   for (const group of all('.links')) {
@@ -322,6 +325,10 @@ function route() {
         : '';
     }
     const section = target.closest('section');
+    if (fresh && section === room && !stage.hidden && game?.receipt) {
+      byId('record').textContent =
+        game.receipt(key) + '　' + byId('record').textContent;
+    }
     if (fresh && section.id === 'works' && !stage.hidden) {
       const stops = lists.get(section);
       const count = stops.filter((stop) => !locked(stop)).length;

@@ -100,7 +100,7 @@
     </section>
     {{ range $i,$room := $data.rooms }}
     <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}"
-      {{ if in (slice "career" "works") .id }}{{ with resources.Get (printf "models/%s.glb" .id) | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
+      {{ if in (slice "career" "works" "skills") .id }}{{ with resources.Get (printf "models/%s.glb" .id) | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}
@@ -142,6 +142,14 @@
       {{ range $weight := seq (len hugo.Data.skills) }}{{ range $key,$group := hugo.Data.skills }}{{ if eq .weight $weight }}
         <article id="skills-{{ $key }}" data-stop="{{ .category }}" data-tab="{{ .category }}">
           <h3>{{ .category }}</h3>
+          {{ range $data.workshop }}{{ if in .skills $key }}
+            {{ $peer := index (complement (slice $key) .skills) 0 }}
+            <div class="ticket" data-pair="skills-{{ $peer }}" hidden>
+              <small>{{ .title }}</small>
+              <p>{{ .text }}</p>
+              <a class="text" href="#skills-{{ $peer }}">{{ (index hugo.Data.skills $peer).category }}を読む →</a>
+            </div>
+          {{ end }}{{ end }}
           {{ range .items }}<div class="skill"><b>{{ .name }}</b><small>約{{ .years }}年</small><p>{{ .description }}</p></div>{{ end }}
           <h4>この分野に関連する作品・経歴</h4>
           <div class="links">{{ range $data.works }}{{ if in .skills $key }}<a href="#works-{{ .id }}">{{ .label }}</a>{{ end }}{{ end }}
