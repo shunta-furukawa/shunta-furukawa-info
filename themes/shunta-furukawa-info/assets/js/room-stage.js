@@ -338,6 +338,7 @@ export async function createStage(
     world.fog = nightFog;
     world.remove(stage.group);
     stage.background?.dispose();
+    stage.dispose?.();
     dispose(stage.group);
     stage = undefined;
     renderer.renderLists.dispose();
@@ -570,7 +571,9 @@ export async function createStage(
       return;
     }
     if (labels[hit]?.dataset.locked === 'true' && hit !== near) {
-      hint('光る石に近づいて「拾う」');
+      hint(
+        stage.operate ? '光る石に近づいて「起動」' : '光る石に近づいて「拾う」',
+      );
       return;
     }
     inspect(hit);
@@ -665,7 +668,9 @@ export async function createStage(
               : room === 'tutorial'
                 ? '入る'
                 : labels[index]?.dataset.locked === 'true'
-                  ? '拾う'
+                  ? stage.operate
+                    ? '起動'
+                    : '拾う'
                   : labels[index]?.dataset.locked === 'false'
                     ? '読む'
                     : '調べる';
@@ -748,5 +753,14 @@ export async function createStage(
     pause(true);
     fail();
   });
-  return { enter, leave, setColor, refreshItems, freeze };
+  return {
+    enter,
+    leave,
+    setColor,
+    refreshItems,
+    freeze,
+    get operate() {
+      return stage?.operate;
+    },
+  };
 }
