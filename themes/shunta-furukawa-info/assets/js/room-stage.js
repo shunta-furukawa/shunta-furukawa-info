@@ -428,7 +428,8 @@ export async function createStage(
       if (stage.spawn) place(...stage.spawn);
       else if (room === 'tutorial') place(0, 5, 0);
       else place(0, 0, stage.marks[0].angle);
-      if (
+      if (stage.hint) hint(stage.hint);
+      else if (
         room === 'lobby' &&
         document.getElementById('profile').dataset.locked === 'true'
       )
@@ -602,7 +603,7 @@ export async function createStage(
       p,
       { x: velocity.x * dt, z: velocity.z * dt },
       stage.obstacles,
-      (x, z) => Math.hypot(x, z) < (stage.radius ?? 15.25),
+      stage.walkable ?? ((x, z) => Math.hypot(x, z) < (stage.radius ?? 15.25)),
     );
     const distance = Math.hypot(dest.x - p.x, dest.z - p.z),
       moving = distance > 0.0001;

@@ -776,3 +776,25 @@ body:not(.enhanced) #tutorial {
     padding: 9px;
   }
 }
+
+.ticket {
+  padding: 17px 21px;
+  margin-bottom: 20px;
+  background: #262634;
+  border-left: 5px solid var(--accent);
+  border-radius: 5px;
+}
+.ticket small {
+  color: var(--label);
+  font: 700 11px var(--display);
+  letter-spacing: 0.08em;
+}
+.ticket h3 {
+  margin: 8px 0 12px;
+}
+.ticket p {
+  padding-top: 9px;
+  border-top: 1px dashed #77778a;
+  font-size: 14px;
+  font-weight: 700;
+}

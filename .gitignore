@@ -8,3 +8,4 @@ resources/_gen/
 
 # OG image generator (downloaded fonts)
 /scripts/fonts/
+/scripts/harbor/__pycache__/

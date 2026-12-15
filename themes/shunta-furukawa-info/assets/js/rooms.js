@@ -219,8 +219,12 @@ function searchRoom() {
     ...lists.get(room).map((item, i) => {
       const button = document.createElement('button');
       button.className = 'row';
+      const date = item.dataset.date;
+      const number = date
+        ? date.slice(0, 4) + '.' + date.slice(4)
+        : String(i + 1).padStart(2, '0');
       button.textContent = locked(item)
-        ? '◆　' + String(i + 1).padStart(2, '0') + '　？？？ を拾う'
+        ? '◆　' + number + '　？？？ を拾う'
         : item.dataset.tab + ' →';
       button.onclick = () => inspect(i);
       return button;
@@ -309,6 +313,18 @@ function route() {
         : '';
     }
     const section = target.closest('section');
+    if (fresh && section.id === 'career') {
+      const stops = lists.get(section);
+      const total = stops.length;
+      const found = stops.filter((stop) => !locked(stop)).length;
+      const status =
+        found === total
+          ? stage.hidden
+            ? '全駅の記録を集めました！'
+            : '全駅の記録を集めました！ 列車が発車します。'
+          : '時の駅　' + found + ' / ' + total;
+      byId('record').textContent = status + '　' + byId('record').textContent;
+    }
     for (const card of all('article', section)) card.hidden = card !== target;
     show(section, section.dataset.room);
     return;
