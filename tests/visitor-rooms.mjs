@@ -199,9 +199,17 @@ test(
       '2 / ' + itemIds.length,
     );
     await p.setViewportSize(phone);
+    assert(!requests.some((path) => path.includes('/models/skills.')));
     await p.tap('.directory [href="#skills"]');
     await loaded('skills');
+    assert(requests.some((path) => path.includes('/models/skills.')));
     await shot('skills390');
+    await run();
+    await p.tap('#inspect');
+    await p.waitForSelector('#skills-backend:visible');
+    assert.match(await p.locator('#record').textContent(), /DOCKER/);
+    assert.equal(await p.locator('[data-pair]:visible').count(), 0);
+    await p.tap('#close-panel');
     await p.tap('#pause');
     await p.tap('.bag-link');
     await p.waitForSelector('#inventory:visible');
@@ -266,6 +274,11 @@ test(
     await visit('skills');
     await p.locator('#spots button').first().tap();
     await p.waitForSelector('#skills-backend:visible');
+    await visit('skills');
+    await p.locator('#spots button').nth(4).tap();
+    await p.waitForSelector('#skills-other [data-pair]:visible');
+    await p.tap('#skills-other [data-pair] a');
+    await p.waitForSelector('#skills-backend [data-pair]:visible');
     await p.tap('#skills-backend a[href="#works-live"]');
     await p.waitForSelector('#works-live:visible');
     assert(!requests.includes('/widgets.js'));

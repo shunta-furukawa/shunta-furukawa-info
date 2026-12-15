@@ -759,6 +759,9 @@ export async function createStage(
     setColor,
     refreshItems,
     freeze,
+    get receipt() {
+      return stage?.receipt;
+    },
     get operate() {
       return stage?.operate;
     },
