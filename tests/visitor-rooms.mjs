@@ -67,6 +67,14 @@ test(
         state: 'attached',
       });
     await p.goto(url);
+    await p.waitForSelector('#title-screen:visible');
+    await shot('title390');
+    assert(
+      !requests.some((r) => r.endsWith('.glb') || r.includes('room-stage')),
+    );
+    assert(await p.isDisabled('#title-load'));
+    await p.tap('#title-new');
+    await p.tap('#file-list button:first-child');
     await loaded('tutorial');
     await shot('tutorial390');
     assert.deepEqual(
