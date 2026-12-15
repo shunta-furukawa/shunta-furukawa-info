@@ -19,6 +19,9 @@
       <a href="#lobby" id="skip-hud">スキップ →</a>
       <button id="pause" aria-label="ゲームメニュー" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
     </div>
+    <a id="objective" href="#missions" aria-haspopup="dialog" hidden>
+      <small></small><strong></strong><span></span>
+    </a>
     <div id="hint" role="status" hidden></div>
     <div class="pad">
       <div id="stick" aria-hidden="true"><i></i></div>
@@ -33,6 +36,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6V3h6v3M4 11l8 3 8-3M12 12v4"/><rect x="4" y="6" width="16" height="15" rx="4"/></svg>
         持ち物 <span id="count"></span> ›
       </a>
+      <a href="#missions" id="mission-link">ミッション <span></span>　›</a>
       <div id="save-line">
         <label for="slot">セーブ</label>
         <select id="slot" aria-label="セーブデータを切り替える"><option></option><option></option><option></option></select>
@@ -48,14 +52,49 @@
       <button id="reading">軽量モード</button>
     </div>
     <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#inventory">持ち物</a><a href="#lobby">ロビー</a></div>
+    <section id="missions" data-room="MISSIONS">
+      <p class="kicker">LOBBY　 /　 ミッション</p>
+      <h2>僕の記憶を取り戻す</h2>
+      <p>目を覚ますと、見覚えのある港にいた。名前も、ここで何をしていたのかも思い出せない。だけど、あのコンパスだけは覚えている。</p>
+      <div id="chapters">
+        <div class="ticket" data-chapter="profile">
+          <small></small><h3>僕は誰だ？</h3>
+          <p>広場の真ん中にあるコンパスを調べよう。針の下に、僕の名前が書かれたカードがある。</p>
+          <a class="text" href="#lobby">ロビーへ →</a>
+        </div>
+        <a class="ticket" data-chapter="career" href="#career">
+          <small></small><h3>歩んできた道をたどる</h3>
+          <p>時の駅で、仕事や研究の転機を思い出そう。</p>
+        </a>
+        <a class="ticket" data-chapter="works" href="#works">
+          <small></small><h3>この手で作ったもの</h3>
+          <p>展示を起動して、僕がどこを作ったのか思い出そう。</p>
+        </a>
+        <a class="ticket" data-chapter="skills" href="#skills">
+          <small></small><h3>もう一度、使えるように</h3>
+          <p>光る石を集めて、開発やデザインのスキルを取り戻そう。</p>
+        </a>
+        <a class="ticket" data-chapter="feed" href="#feed">
+          <small></small><h3>僕の声を探す</h3>
+          <p>電波を受信して、かつての僕が発信した言葉を探そう。</p>
+        </a>
+      </div>
+      <a class="text" href="#inventory">持ち物から記録を読み返す →</a>
+    </section>
     <section id="inventory" data-room="INVENTORY">
       <div class="total"><h2>持ち物</h2><strong id="progress"></strong></div>
-      <progress id="meter" aria-label="収集状況"></progress>
+      <a id="memory" href="#missions">
+        <img src="/images/logo.jpg" width="48" height="48" loading="lazy" alt="" hidden>
+        <b aria-hidden="true">?</b>
+        <span><small class="kicker"></small><strong></strong></span>
+        <span>ミッション ›</span>
+      </a>
+      <progress id="meter" aria-label="取り戻した記憶"></progress>
       <p id="tip"></p>
       <div class="ticket" id="album-complete" hidden>
-        <small>◆　COLLECTION COMPLETE</small>
-        <h3>全記録を集めました！</h3>
-        <p>港町を最後まで歩いてくれて、ありがとうございます。気になった仕事や、一緒に作ってみたいものがあれば、ぜひ聞かせてください。</p>
+        <small>◆　MEMORY COMPLETE</small>
+        <h3>そうだ。これが僕だ。</h3>
+        <p>画面を描いていた僕も、配信を裏側から支える僕も、全部つながった。僕は古川俊太。ここから先は、これから作るものの話をしよう。</p>
         <a class="text" href="#contact">連絡先を見る →</a>
       </div>
       <ol id="items"></ol>
@@ -69,13 +108,14 @@
       <h2 id="search-title"></h2>
       <div id="spots"></div>
     </section>
+    <a id="mission-clear" class="kicker" href="#missions" hidden></a>
     <div id="receipt" hidden><strong id="loot"></strong><small id="record"></small></div>
     <p id="notice" role="status" hidden></p>
     <section data-src="{{ partial "room-url.html" "tutorial" }}" id="tutorial" data-room="TUTORIAL">
       <p class="kicker">00　 /　 HOW TO PLAY</p>
       <h2>まずは、走ってみよう。</h2>
       <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。移動中は自動でダッシュします。門は通り抜けるかタップすると移動できます。</p>
-      <p>ロビーのコンパスや各部屋の光る石に近づき、「拾う」か F キーで入手。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
+      <p>ロビーのコンパスに近づいて「調べる」か F キーで名前を思い出そう。門の先の光る石には、仕事の記憶やスキルが残っています。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
       <p>画面をドラッグして周囲を見渡せます。</p>
       <ol id="steps">
         <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
@@ -88,8 +128,14 @@
     </section>
     <section id="profile" data-room="PROFILE" data-tab="プロフィール">
       <p class="kicker">PROFILE　 /　 TOKYO, JAPAN</p>
-      <h2>Shunta Furukawa</h2>
-      <p>ABEMAで広告配信基盤のバックエンドを開発しています。モバイルゲームの画面設計から、ライブ配信を支えるシステムの設計・運用まで携わってきました。</p>
+      <h2>古川 俊太 <small>Shunta Furukawa</small></h2>
+      <p>「古川俊太」……そうだ、僕の名前だ。</p>
+      <p>僕はABEMAで広告配信基盤のバックエンドを作っている。昔はモバイルゲームの画面も設計していた。</p>
+      <div class="ticket" id="profile-tip">
+        <small>◆　記憶のかけら</small>
+        <p>門の向こうに、僕の仕事の記憶やスキルが散らばっている。取り戻した記憶は、メニューの「持ち物」に残る。</p>
+        <a href="#inventory" class="text">持ち物で記憶を読み返す →</a>
+      </div>
     </section>
     {{ $terminal := resources.Get "models/lobby.glb" | fingerprint }}
     <section data-src="{{ partial "room-url.html" "lobby" }}" data-model="{{ $terminal.RelPermalink }}" id="lobby" data-room="LOBBY">

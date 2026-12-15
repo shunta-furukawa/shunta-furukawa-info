@@ -251,7 +251,7 @@ function gallery(room, labels, color, exhibit) {
 export async function createStage(
   host,
   modelURL,
-  { inspect, task, fail, hint },
+  { inspect, task, fail, hint, updateObjective },
 ) {
   const letteringReady = loadLettering();
   const renderer = new T.WebGLRenderer({ antialias: true });
@@ -414,6 +414,7 @@ export async function createStage(
           paint,
           model: gltf.scene,
           previousId,
+          profile: document.getElementById('profile'),
           items,
           color: accent,
         });
@@ -432,11 +433,9 @@ export async function createStage(
       else place(0, 0, stage.marks[0].angle);
       if (stage.hint) hint(stage.hint);
       else if (
-        room === 'lobby' &&
-        document.getElementById('profile').dataset.locked === 'true'
+        room !== 'lobby' &&
+        labels.some((item) => item.dataset.locked === 'true')
       )
-        hint('中央のコンパスに近づいてみよう');
-      else if (labels.some((item) => item.dataset.locked === 'true'))
         hint('光る石に近づいて「拾う」');
       pause(false);
     } catch (error) {
@@ -569,7 +568,8 @@ export async function createStage(
     if (hit === -1) return;
     if (hit === -4) {
       if (near === -1) inspect(-1);
-      else hint('コンパスのそばで調べよう');
+      else if (document.getElementById('objective').hidden)
+        hint('コンパスのそばで調べよう');
       return;
     }
     if (labels[hit]?.dataset.locked === 'true' && hit !== near) {
@@ -662,6 +662,7 @@ export async function createStage(
           : -3;
     if (index !== near) {
       near = index;
+      if (room === 'lobby') updateObjective(index === -1);
       button.disabled =
         index === -3 || stage.gates.some((gate) => gate.index === index);
       button.textContent =
@@ -669,7 +670,7 @@ export async function createStage(
           ? 'ロビーへ'
           : index === -1
             ? document.getElementById('profile').dataset.locked === 'true'
-              ? '拾う'
+              ? '調べる'
               : '読む'
             : room === 'lobby'
               ? (labels[index]?.querySelector('strong')?.textContent || '') +

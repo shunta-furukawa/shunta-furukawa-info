@@ -116,13 +116,21 @@ test(
     await p.mouse.down();
     await task('move');
     await task('chip');
-    await p.evaluate(() => { window.signFonts.length = 0; });
+    await p.evaluate(() => {
+      window.signFonts.length = 0;
+    });
     await loaded('lobby');
     await p.mouse.up();
     await task('door');
     const fonts = await p.evaluate(() => window.signFonts);
     assert(fonts.length >= 24 && fonts.every((f) => /unbounded/i.test(f)));
     await shot('lobby390');
+    assert.match(await p.innerText('#objective'), /僕は誰だ/);
+    await p.tap('#objective');
+    await p.waitForSelector('#missions:visible');
+    assert.equal(await p.locator('#chapters .cleared').count(), 0);
+    await shot('missions390');
+    await p.tap('#close-panel');
     // Follow a shallow stick tilt through WORKS, without pressing F.
     const angle = -0.476;
     const dx = 21.4 * Math.sin(angle) + 5.5,
@@ -153,6 +161,7 @@ test(
       itemIds.length,
     );
     assert.equal(await p.locator('#items a').count(), 0);
+    assert.equal(await p.innerText('#memory strong'), '？？？');
     assert.equal(
       await p.locator('#items strong').first().textContent(),
       '？？？',
@@ -166,6 +175,15 @@ test(
     await run();
     await p.tap('#inspect');
     await p.waitForSelector('#profile:visible');
+    assert.match(await p.innerText('#mission-clear'), /01 CLEAR/);
+    await shot('name');
+    await p.tap('#profile-tip a');
+    await p.waitForSelector('#items a[href="#profile"]');
+    assert.equal(await p.innerText('#memory strong'), '古川 俊太');
+    await p.tap('#items a[href="#profile"]');
+    await p.waitForSelector('#profile:visible');
+    assert.equal(await p.isVisible('#mission-clear'), false);
+    assert.equal(await p.isVisible('#profile-tip'), false);
     await p.tap('#close-panel');
     await p.tap('#pause');
     await p.tap('#theme summary');
@@ -229,12 +247,15 @@ test(
     await loaded('lobby');
     await p.tap('#pause');
     await p.selectOption('#slot', { index: 1 });
+    assert.equal(await p.innerText('#mission-link span'), '0 / 5');
     assert.equal((await saved()).active, 1);
     await p.tap('.bag-link');
     await p.waitForSelector('#inventory:visible');
     assert.equal(await p.locator('#items a').count(), 0);
+    assert.equal(await p.innerText('#memory strong'), '？？？');
     await visit('menu');
     await p.selectOption('#slot', { index: 0 });
+    assert.equal(await p.innerText('#mission-link span'), '1 / 5');
     assert.equal(
       await p.locator('#count').textContent(),
       '2 / ' + itemIds.length,
@@ -390,10 +411,16 @@ test(
             slots: [{ souvenirs: ids }, null, null],
           }),
         ),
-      itemIds,
+      itemIds.filter((id) => id !== 'profile'),
     );
-    await p.goto(url + '?complete#inventory');
+    await p.goto(url + '?complete#lobby');
+    await p.tap('#compass');
+    await p.waitForSelector('#profile:visible');
+    assert.match(await p.innerText('#mission-clear'), /MEMORY COMPLETE/);
+    await p.tap('#mission-clear');
     await p.waitForSelector('#album-complete:visible');
+    assert.equal(await p.locator('#chapters .cleared').count(), 5);
+    assert.match(await p.innerText('#memory small'), /100%/);
     await shot('complete');
     await p.tap('#album-complete a');
     await p.waitForSelector('#contact:visible');

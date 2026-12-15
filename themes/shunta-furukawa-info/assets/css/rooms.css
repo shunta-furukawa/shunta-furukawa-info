@@ -906,3 +906,83 @@ body:not(.enhanced) #tutorial {
 }
 #tracks button[aria-pressed=true]:after { border-color:var(--accent); background:var(--accent); box-shadow:0 0 15px var(--accent); }
 #tracks span { position:absolute; left:0; right:0; font-size:28px; line-height:1; color:white; }
+
+/* A short clue in the world. The full mission log lives in the menu. */
+#objective {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(92vw, 410px);
+  background: #101019ed;
+  color: white;
+  border-left: 4px solid var(--accent);
+  padding: 9px 16px;
+  border-radius: 2px 10px 10px 2px;
+  box-shadow: 0 5px 18px #08081922;
+  font-size: 13px;
+}
+#objective small {
+  font: 800 10px var(--display);
+  letter-spacing: .1em;
+  color: var(--label);
+  margin-right: 10px;
+}
+#objective strong { font-size: 15px; }
+#objective span {
+  display: block;
+  margin-top: 3px;
+  color: #eeeef7;
+}
+#mission-link span { color: var(--label); }
+#mission-clear {
+  display: block;
+  padding: 8px 0 16px;
+}
+#profile h2 small {
+  display: block;
+  font: 700 13px var(--display);
+  margin-top: 6px;
+  color: var(--muted);
+}
+#profile-tip, #chapters { margin-top: 18px; }
+#chapters .ticket { display: block; margin-bottom: 10px; }
+#chapters h3 { font-size: 18px; margin: 4px 0 8px; }
+#chapters .cleared { border-color: #68687a; }
+#chapters .text, #profile-tip .text { margin: 8px 0 0; }
+@media (max-width: 720px) {
+  #objective {
+    top: calc(max(20px, env(safe-area-inset-top)) + 56px);
+    padding: 8px 12px;
+    font-size: clamp(10px, 3vw, 13px);
+  }
+}
+@media (max-height: 480px) {
+  #objective { top: 8px; padding: 6px 9px; font-size: 11px; max-width: 48vw; }
+  #objective strong { font-size: 12px; }
+}
+#memory {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #262634;
+}
+#memory img, #memory b {
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+}
+#memory b {
+  display: grid;
+  place-items: center;
+  background: #12121e;
+  font: 800 20px var(--display);
+}
+#memory strong { display: block; font-size: 16px; }
+#memory span:last-child {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--label);
+}
