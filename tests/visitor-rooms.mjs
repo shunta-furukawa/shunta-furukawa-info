@@ -342,7 +342,19 @@ test(
     await p.tap('#playroom a[href="#contact"]');
     await p.waitForSelector('#contact:visible');
     assert.equal(await p.locator('#tracks span').count(), 0);
+    // The gate directly behind the player must lead back to the same room.
     await p.tap('#close-panel');
+    for (const id of ['career', 'works', 'skills', 'feed', 'playroom']) {
+      await visit(id);
+      await loaded(id);
+      await p.tap('#pause');
+      await p.tap('#return-lobby');
+      await loaded('lobby');
+      await shot('return-' + id);
+      await p.keyboard.down('ArrowDown');
+      await loaded(id);
+      await p.keyboard.up('ArrowDown');
+    }
     await p.tap('#pause');
     await p.tap('#reading');
     await p.waitForSelector('#spots button');
@@ -385,19 +397,6 @@ test(
     await shot('complete');
     await p.tap('#album-complete a');
     await p.waitForSelector('#contact:visible');
-    // The gate directly behind the player must lead back to the same room.
-    await p.tap('#close-panel');
-    for (const id of ['career', 'works', 'skills', 'feed', 'playroom']) {
-      await visit(id);
-      await loaded(id);
-      await p.tap('#pause');
-      await p.tap('#return-lobby');
-      await loaded('lobby');
-      await shot('return-' + id);
-      await p.keyboard.down('ArrowDown');
-      await loaded(id);
-      await p.keyboard.up('ArrowDown');
-    }
     await p.evaluate(() => localStorage.clear());
     await p.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
