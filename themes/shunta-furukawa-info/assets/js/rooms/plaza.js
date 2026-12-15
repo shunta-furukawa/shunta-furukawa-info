@@ -1,3 +1,4 @@
+import { lettering } from '../room-sign.js';
 import { createSet } from './set.js';
 
 // Common entrance, walk camera and painted signs for the two leisure areas.
@@ -21,10 +22,9 @@ export function plaza({ T, model, color, paint }, arcade) {
   exit.rotation.y = Math.PI;
   function sign(parent, word, w, h, y, z, tint = false) {
     const map = paint(768, 160, (c) => {
-      c.font = '900 125px sans-serif';
       c.textAlign = 'center';
       c.fillStyle = 'white';
-      c.fillText(word, 384, 125, 730);
+      lettering(c, word, 384, 80, 725, 125);
     });
     const board = mesh(
       new T.PlaneGeometry(w, h),

@@ -1,3 +1,10 @@
+/* @fontsource/unbounded 5.3.1, Latin 800. See /fonts/Unbounded-OFL.txt. */
+@font-face {
+  font-family: 'Unbounded';
+  src: url('/fonts/unbounded-latin-800.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --accent: #ff3b8d;
@@ -371,6 +378,7 @@ body.enhanced:not(.reading) {
   border-radius: 3px;
 }
 .pad {
+  touch-action: none;
   gap: 10px;
   bottom: max(26px, env(safe-area-inset-bottom));
   align-items: end;
@@ -435,15 +443,33 @@ body.enhanced:not(.reading) {
     font-size: 12px;
     padding: 6px 10px;
   }
-  #stick {
-    width: 90px;
-    height: 90px;
+  .pad {
+    --jump-size: clamp(66px, 19vw, 86px);
+    --stick-size: clamp(120px, 36vw, 158px);
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 14px));
+    left: max(5vw, env(safe-area-inset-left));
+    right: max(5vw, env(safe-area-inset-right));
   }
+  #stick {
+    width: var(--stick-size);
+    height: var(--stick-size);
+  }
+  .pad button[data-key="jump"] {
+    width: var(--jump-size);
+    height: var(--jump-size);
+  }
+  .pad .ui-icon { width: 48%; height: 48%; }
   #inspect {
     position: absolute;
-    bottom: 66px;
+    bottom: calc(var(--jump-size) + 16px);
     right: 0;
     min-width: 90px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse) {
+  .pad {
+    --jump-size: 66px;
+    --stick-size: 112px;
   }
 }
 #panel {

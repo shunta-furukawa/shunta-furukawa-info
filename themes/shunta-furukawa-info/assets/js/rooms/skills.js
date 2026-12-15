@@ -1,3 +1,4 @@
+import { lettering } from '../room-sign.js';
 import { createSet } from './set.js';
 
 // Each cross-aisle pair powers one independent robot function.
@@ -91,10 +92,9 @@ export function build({ T, model, items, color, paint }) {
       obstacles.push({ x: bench.position.x, z: bench.position.z, r: 1.88 });
       const tool = put(part, 0, 3.35, 0, bench);
       const map = paint(640, 144, (c) => {
-        c.font = 'bold 95px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = 'white';
-        c.fillText(code, 320, 106, 610);
+        lettering(c, code, 320, 72, 600, 94);
       });
       mesh(
         new T.PlaneGeometry(3.28, 0.76),

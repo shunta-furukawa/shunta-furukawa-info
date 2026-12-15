@@ -13,7 +13,7 @@
   <h1 class="visually-hidden">Shunta Furukawa の港町を探索</h1>
   <div id="stage" data-scene="{{ $scene.RelPermalink }}" data-model="{{ $model.RelPermalink }}" hidden>
     <div id="transit" role="status" hidden><strong></strong><span>広場を読み込んでいます</span></div>
-    <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。WASDまたは矢印キーで移動、ドラッグまたはQ・Eで視点変更、Shiftでダッシュ、スペースでジャンプ、Fで調べる"></div>
+    <div id="viewport" tabindex="0" role="group" aria-label="探索エリア。WASDまたは矢印キーで移動、ドラッグまたはQ・Eで視点変更、移動中は自動ダッシュ、スペースでジャンプ、Fで調べる"></div>
     <div class="hud">
       <span id="place"></span>
       <a href="#lobby" id="skip-hud">スキップ →</a>
@@ -22,7 +22,6 @@
     <div id="hint" role="status" hidden></div>
     <div class="pad">
       <div id="stick" aria-hidden="true"><i></i></div>
-      <button data-key="run" aria-label="ダッシュ">{{ partial "ui-icon.html" "dash" }}</button>
       <button data-key="jump" aria-label="ジャンプ">{{ partial "ui-icon.html" "jump" }}</button>
       <button id="inspect" disabled>調べる</button>
     </div>
@@ -74,17 +73,16 @@
     <p id="notice" role="status" hidden></p>
     <section data-src="{{ partial "room-url.html" "tutorial" }}" id="tutorial" data-room="TUTORIAL">
       <p class="kicker">00　 /　 HOW TO PLAY</p>
-      <h2>まずは、歩いてみよう。</h2>
-      <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。門をタップすると部屋へ移動できます。</p>
+      <h2>まずは、走ってみよう。</h2>
+      <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。移動中は自動でダッシュします。門は通り抜けるかタップすると移動できます。</p>
       <p>ロビーのコンパスや各部屋の光る石に近づき、「拾う」か F キーで入手。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
       <p>画面をドラッグして周囲を見渡せます。</p>
       <ol id="steps">
         <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
         <li data-task="look">視点を変える <kbd>ドラッグ / Q E</kbd></li>
-        <li data-task="run">移動しながらダッシュ <kbd>Shift</kbd></li>
         <li data-task="jump">ジャンプ <kbd>Space</kbd></li>
         <li data-task="chip">チップに重なって拾う</li>
-        <li data-task="door">扉の前で「入る」 <kbd>F</kbd></li>
+        <li data-task="door">ゲートを通ってロビーへ</li>
       </ol>
       <a class="text" id="skip" href="#lobby">ロビーへ →</a>
     </section>
