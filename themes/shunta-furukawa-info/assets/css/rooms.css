@@ -831,3 +831,52 @@ body:not(.enhanced) #tutorial {
   background: var(--accent);
 }
 #studio [role=status] { margin-top: 18px; min-height: 3.7em; }
+
+.tuner {
+  margin: 24px 0 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0d0c17;
+  text-align: center;
+}
+.tuner strong { color: var(--label); }
+.tuner input { width: 100%; height: 40px; accent-color: var(--accent); margin: 0; }
+.tuner .scale {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+  align-items: end;
+  height: 70px;
+}
+.tuner i { background: #595869; width: 4px; height: 30%; }
+.tuner i:nth-child(3n+1) { height: 50%; }
+.tuner .scale .goal { height: 80%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.tuner .scale .needle { height: 100%; background: white; }
+#studio .tuner + .switches button:disabled { opacity: .42; cursor: default; }
+#studio .tuner + .switches button:nth-child(2):enabled { background:var(--accent);color:var(--ink); }
+#tracks {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  margin: 16px 0;
+  gap: 4px;
+  height: clamp(145px,32dvh,300px);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #292a38;
+}
+#tracks button { position:relative; background:repeating-linear-gradient(#10101a 0 30px,#20202c 30px 31px); }
+#tracks button:focus-visible { outline-offset:-4px; }
+#tracks button:after {
+  content:'';
+  position:absolute;
+  bottom:6%;
+  height:7%;
+  left:18%;
+  right:18%;
+  border: 4px solid #4d4c5d;
+  border-top:0;
+  border-radius:0 0 12px 12px;
+}
+#tracks button[aria-pressed=true]:after { border-color:var(--accent); background:var(--accent); box-shadow:0 0 15px var(--accent); }
+#tracks span { position:absolute; left:0; right:0; font-size:28px; line-height:1; color:white; }

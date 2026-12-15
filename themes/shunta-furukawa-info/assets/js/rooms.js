@@ -1,3 +1,4 @@
+import { starDrop } from './star-drop.js';
 import { createBag } from './room-bag.js';
 import { souvenirs } from './room-items.js';
 import { PINK, saveColor } from './avatar-theme.js';
@@ -104,6 +105,9 @@ function updateItems() {
     : 'この画面でのみ有効';
 }
 function renderBag() {
+  const complete = bag.count() === souvenirs.length;
+  byId('album-complete').hidden = !complete;
+  byId('tip').hidden = complete;
   byId('tip').textContent = bag.count()
     ? '持ち物を選んで記録を読み返そう。'
     : 'まずはロビーの中央にあるコンパスを調べてみよう。';
@@ -180,7 +184,7 @@ function inspect(index) {
     game.operate(studio, item, () => {
       if (panel.open && !studio.hidden && locked(item)) collect(item.id);
     });
-    show(studio, 'WORKS');
+    show(studio, room.dataset.room);
     return;
   }
   if (item.id && catalog.has(item.id)) collect(item.id);
@@ -194,6 +198,7 @@ function dismiss() {
 }
 function resume() {
   stopBeat();
+  stopStars();
   history.replaceState(null, '', '#' + room.id);
   dismiss();
 }
@@ -256,6 +261,7 @@ function route() {
   if (Object.hasOwn(aliases, key)) key = aliases[key];
   if (key === 'tutorial' && stage.hidden) key = 'lobby';
   stopBeat();
+  stopStars();
   const target = byId(key);
   const article = target?.matches('article[data-stop]') ? target : null;
   const overlay =
@@ -351,6 +357,8 @@ function route() {
           : '時の駅　' + found + ' / ' + total;
       byId('record').textContent = status + '　' + byId('record').textContent;
     }
+    if (fresh && bag.count() === souvenirs.length)
+      byId('record').textContent += '　◆ 全記録を収集！ 持ち物を開こう';
     for (const card of all('article', section)) card.hidden = card !== target;
     show(section, section.dataset.room);
     return;
@@ -534,6 +542,7 @@ let raf = 0,
   notes = [],
   points = 0,
   audio;
+const stopStars = starDrop(byId('sky-game'), get, save);
 function stopBeat() {
   cancelAnimationFrame(raf);
   raf = 0;
@@ -597,7 +606,10 @@ hit.onclick = () => {
   score.textContent = (n ? 'HIT！' : 'もう少し！') + '　' + points + ' / 12';
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopBeat();
+  if (document.hidden) {
+    stopBeat();
+    stopStars();
+  }
 });
 window.addEventListener(
   'keydown',

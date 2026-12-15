@@ -252,10 +252,56 @@ test(
     await p.waitForSelector('#inspect:enabled');
     assert.equal(await p.locator('#inspect').textContent(), '読む');
     await p.setViewportSize(phone);
-    for (const id of ['feed', 'playroom']) {
-      await visit(id);
-      await loaded(id);
-    }
+    const fetched = (name) =>
+      requests.some((path) => path.includes('/models/' + name + '.'));
+    assert(!fetched('feed') && !fetched('playroom'));
+    await visit('feed');
+    await loaded('feed');
+    assert(fetched('feed') && !fetched('playroom'));
+    await run();
+    assert.equal(await p.locator('#inspect').textContent(), '受信');
+    await p.tap('#inspect');
+    const receive = p.locator('#studio .switches button').nth(1);
+    await p.waitForSelector('.tuner input');
+    assert(await receive.isDisabled());
+    await p.keyboard.press('Escape');
+    assert(!(await saved()).slots[0].souvenirs.includes('feed-x'));
+    await p.waitForSelector('#inspect:enabled');
+    await p.keyboard.press('f');
+    await p.locator('.tuner input').focus();
+    for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
+    assert(await receive.isEnabled());
+    await receive.tap();
+    await p.waitForSelector('#feed-x:visible');
+    assert.match(await p.locator('#record').textContent(), /受信成功/);
+    assert((await saved()).slots[0].souvenirs.includes('feed-x'));
+    assert(!requests.includes('/widgets.js'));
+    await p.tap('#close-panel');
+    await visit('playroom');
+    await loaded('playroom');
+    assert(fetched('playroom'));
+    await run();
+    assert.equal(await p.locator('#inspect').textContent(), '遊ぶ');
+    await p.tap('#inspect');
+    await p.waitForSelector('#playroom-beat:visible');
+    await p.tap('#close-panel');
+    await visit('playroom-stars');
+    await p.tap('#launch-stars');
+    await p.waitForSelector('#tracks span');
+    await p.keyboard.press('ArrowLeft');
+    assert.equal(
+      await p.locator('#tracks button').first().getAttribute('aria-pressed'),
+      'true',
+    );
+    await p.locator('#tracks button').last().tap();
+    assert.equal(
+      await p.locator('#tracks button').last().getAttribute('aria-pressed'),
+      'true',
+    );
+    await p.tap('#playroom a[href="#contact"]');
+    await p.waitForSelector('#contact:visible');
+    assert.equal(await p.locator('#tracks span').count(), 0);
+    await p.tap('#close-panel');
     await p.tap('#pause');
     await p.tap('#reading');
     await p.waitForSelector('#spots button');
@@ -282,6 +328,22 @@ test(
     await p.tap('#skills-backend a[href="#works-live"]');
     await p.waitForSelector('#works-live:visible');
     assert(!requests.includes('/widgets.js'));
+    await p.evaluate(
+      (ids) =>
+        localStorage.setItem(
+          'shunta-save-slots-v1',
+          JSON.stringify({
+            active: 0,
+            slots: [{ souvenirs: ids }, null, null],
+          }),
+        ),
+      itemIds,
+    );
+    await p.goto(url + '?complete#inventory');
+    await p.waitForSelector('#album-complete:visible');
+    await shot('complete');
+    await p.tap('#album-complete a');
+    await p.waitForSelector('#contact:visible');
     await p.evaluate(() => localStorage.clear());
     await p.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;

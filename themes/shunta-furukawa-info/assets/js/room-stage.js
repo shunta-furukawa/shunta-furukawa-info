@@ -572,7 +572,9 @@ export async function createStage(
     }
     if (labels[hit]?.dataset.locked === 'true' && hit !== near) {
       hint(
-        stage.operate ? '光る石に近づいて「起動」' : '光る石に近づいて「拾う」',
+        '光る石に近づいて「' +
+          (stage.action || (stage.operate ? '起動' : '拾う')) +
+          '」',
       );
       return;
     }
@@ -669,11 +671,11 @@ export async function createStage(
                 ? '入る'
                 : labels[index]?.dataset.locked === 'true'
                   ? stage.operate
-                    ? '起動'
+                    ? stage.action || '起動'
                     : '拾う'
                   : labels[index]?.dataset.locked === 'false'
                     ? '読む'
-                    : '調べる';
+                    : stage.marks[index]?.action || '調べる';
       if (index !== -3) document.getElementById('hint').hidden = true;
     }
     yaw = followYaw(
