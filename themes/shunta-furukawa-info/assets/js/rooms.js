@@ -1,3 +1,4 @@
+import { createDialogue } from './room-dialogue.js';
 import { starDrop } from './star-drop.js';
 import { createBag } from './room-bag.js';
 import { souvenirs } from './room-items.js';
@@ -63,6 +64,8 @@ function task(key) {
 }
 
 const panel = byId('panel');
+const voice = byId('pickup-voice');
+const dialogue = createDialogue(voice, document.querySelector('.layout'));
 const home = byId('lobby');
 const bag = createBag(() => localStorage);
 const catalog = new Map(souvenirs.map((item) => [item.id, item]));
@@ -315,6 +318,7 @@ function searchRoom() {
   show(byId('search'), room.dataset.room);
 }
 function route() {
+  if (!voice.hidden) dialogue.stop();
   let key = location.hash.slice(1) || start;
   if (legacy.includes(key)) {
     location.replace('/harbor/' + location.hash);
@@ -362,9 +366,6 @@ function route() {
   const fresh = receipt === key;
   receipt = undefined;
   byId('mission-clear').hidden = !fresh || !byId('mission-clear').textContent;
-  const voice = byId('pickup-voice');
-  voice.hidden = true;
-  voice.querySelector('span').textContent = '';
   if (key === 'missions') {
     show(target, 'MISSIONS');
     return;
@@ -398,13 +399,6 @@ function route() {
       return;
     }
     if (item) {
-      if (fresh && (key === 'profile' || bag.count() === souvenirs.length)) {
-        voice.querySelector('span').textContent =
-          bag.count() === souvenirs.length
-            ? 'そうだ。これが僕だ。全部、思い出した。'
-            : '「古川俊太」……\nそうだ、僕の名前だ。';
-        voice.hidden = false;
-      }
       byId('receipt').hidden = false;
       byId('loot').textContent =
         '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
@@ -446,7 +440,13 @@ function route() {
     if (fresh && bag.count() === souvenirs.length)
       byId('record').textContent += '　◆ すべての記憶が戻った！ 持ち物を開こう';
     for (const card of all('article', section)) card.hidden = card !== target;
-    show(section, section.dataset.room);
+    const open = () => show(section, section.dataset.room);
+    const complete = bag.count() === souvenirs.length;
+    if (fresh && (key === 'profile' || complete)) {
+      panel.close();
+      game?.freeze(true);
+      dialogue.play(complete, open);
+    } else open();
     return;
   }
   if (stage.hidden) {
@@ -519,7 +519,7 @@ function init() {
     updateItems();
     applyTheme(bag.color);
     game?.refreshItems();
-    if (panel.open || stage.hidden) route();
+    if (panel.open || stage.hidden || !voice.hidden) route();
   }
   updateItems();
   applyTheme(bag.color);
@@ -558,6 +558,7 @@ function init() {
   window.addEventListener('keydown', (e) => {
     if (
       e.repeat ||
+      !voice.hidden ||
       stage.hidden ||
       panel.open ||
       e.ctrlKey ||

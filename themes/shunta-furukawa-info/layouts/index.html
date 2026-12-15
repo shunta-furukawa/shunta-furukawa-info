@@ -9,6 +9,14 @@
     <button id="close-panel" aria-label="ゲームに戻る" autofocus>×</button>
   </div>
 </dialog>
+<button id="pickup-voice" hidden>
+  <span class="speech">
+    <span class="portrait"><img src="/images/logo.jpg" width="100" height="100" alt=""></span>
+    <span class="speaker"></span>
+    <span class="line" aria-live="off"></span>
+    <span class="cue" aria-hidden="true"></span>
+  </span>
+</button>
 <div class="layout">
   <h1 class="visually-hidden">Shunta Furukawa の港町を探索</h1>
   <div id="stage" data-scene="{{ $scene.RelPermalink }}" data-model="{{ $model.RelPermalink }}" hidden>
@@ -111,10 +119,6 @@
     <a id="mission-clear" class="kicker" href="#missions" hidden></a>
     <div id="receipt" hidden>
       <strong id="loot"></strong><small id="record"></small>
-      <div id="pickup-voice" hidden>
-        <img src="/images/logo.jpg" width="44" height="44" alt="">
-        <span></span>
-      </div>
     </div>
     <p id="notice" role="status" hidden></p>
     <section data-src="{{ partial "room-url.html" "tutorial" }}" id="tutorial" data-room="TUTORIAL">
