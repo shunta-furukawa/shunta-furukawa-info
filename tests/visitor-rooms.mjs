@@ -197,7 +197,36 @@ test(
     await p.waitForSelector('#works-live:visible');
     await p.tap('#close-panel');
     await loaded('skills');
-    for (const id of ['career', 'feed', 'playroom']) {
+    assert(!requests.some((path) => path.includes('/models/career.')));
+    await visit('career');
+    await loaded('career');
+    assert(
+      requests.some(
+        (path) => path.includes('/models/career.') && path.endsWith('.glb'),
+      ),
+    );
+    assert.deepEqual(
+      await p
+        .locator('#career article')
+        .evaluateAll((items) => items.map((a) => a.dataset.date)),
+      ['200904', '200912', '201309', '201510', '201811'],
+    );
+    await shot('career390');
+    await p.setViewportSize(desktop);
+    await p.waitForFunction(
+      () => document.querySelector('canvas').width === 1360,
+    );
+    await shot('career1360');
+    await run();
+    await p.keyboard.press('f');
+    await p.waitForSelector('#career-201309:visible');
+    assert.match(await p.locator('#record').textContent(), /1 \/ 5/);
+    await shot('ticket');
+    await p.tap('#close-panel');
+    await p.waitForSelector('#inspect:enabled');
+    assert.equal(await p.locator('#inspect').textContent(), '読む');
+    await p.setViewportSize(phone);
+    for (const id of ['feed', 'playroom']) {
       await visit(id);
       await loaded(id);
     }

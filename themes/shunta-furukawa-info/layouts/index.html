@@ -98,16 +98,24 @@
       <a class="text" id="return-lobby" href="#lobby">ロビーへ戻る →</a>
     </section>
     {{ range $i,$room := $data.rooms }}
-    <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}">
+    <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}"
+      {{ if eq .id "career" }}{{ with resources.Get "models/career.glb" | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}
 
-      {{ range $data.eras }}
-        {{ $era := . }}{{ $story := index hugo.Data.stories (printf "_%s" .id) }}
-        <article id="career-{{ .id }}" data-stop="{{ substr .id 0 4 }} · {{ .label }}" data-tab="{{ .label }}">
-          <small>{{ $story.period }}</small><h3>{{ $story.title }}</h3>
+      {{ range $n,$era := $data.eras }}
+        {{ $story := index hugo.Data.stories (printf "_%s" .id) }}
+        {{ $date := replaceRE `^([0-9]+)年([0-9]+)月.*` "${1} ${2}" $story.period }}
+        {{ $ym := split $date " " }}
+        <article id="career-{{ .id }}" data-date="{{ printf "%s%02d" (index $ym 0) (int (index $ym 1)) }}" data-stop="{{ substr .id 0 4 }} · {{ .label }}" data-tab="{{ .label }}">
+          <div class="ticket">
+            <small>STATION　{{ printf "%02d" (add 1 $n) }}　/　{{ printf "%02d" (len $data.eras) }}</small>
+            <h3>{{ $story.title }}</h3>
+            <p>{{ $story.period }}</p>
+          </div>
           <p>{{ index $story.descriptions 0 }}</p>
+          {{ with $story.connection }}<h4>今の仕事とのつながり</h4><p>{{ . }}</p>{{ end }}
           {{ if gt (len $story.descriptions) 1 }}<details><summary>当時の仕事と学びをもっと読む</summary>{{ range after 1 $story.descriptions }}<p>{{ . }}</p>{{ end }}</details>{{ end }}
           <div class="links">{{ range where $data.works "era" $era.id }}<a href="#works-{{ .id }}">作品 / {{ .label }}</a>{{ end }}
           {{ range .skills }}<a href="#skills-{{ . }}">{{ (index hugo.Data.skills .).category }}</a>{{ end }}</div>
