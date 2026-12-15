@@ -93,8 +93,8 @@
       <p id="tip"></p>
       <div class="ticket" id="album-complete" hidden>
         <small>◆　MEMORY COMPLETE</small>
-        <h3>そうだ。これが僕だ。</h3>
-        <p>画面を描いていた僕も、配信を裏側から支える僕も、全部つながった。僕は古川俊太。ここから先は、これから作るものの話をしよう。</p>
+        <h3>すべての記憶を取り戻しました</h3>
+        <p>古川俊太のプロフィール、経歴、作品、スキル、発信をすべて閲覧できます。</p>
         <a class="text" href="#contact">連絡先を見る →</a>
       </div>
       <ol id="items"></ol>
@@ -109,7 +109,13 @@
       <div id="spots"></div>
     </section>
     <a id="mission-clear" class="kicker" href="#missions" hidden></a>
-    <div id="receipt" hidden><strong id="loot"></strong><small id="record"></small></div>
+    <div id="receipt" hidden>
+      <strong id="loot"></strong><small id="record"></small>
+      <div id="pickup-voice" hidden>
+        <img src="/images/logo.jpg" width="44" height="44" alt="">
+        <span></span>
+      </div>
+    </div>
     <p id="notice" role="status" hidden></p>
     <section data-src="{{ partial "room-url.html" "tutorial" }}" id="tutorial" data-room="TUTORIAL">
       <p class="kicker">00　 /　 HOW TO PLAY</p>
@@ -129,13 +135,8 @@
     <section id="profile" data-room="PROFILE" data-tab="プロフィール">
       <p class="kicker">PROFILE　 /　 TOKYO, JAPAN</p>
       <h2>古川 俊太 <small>Shunta Furukawa</small></h2>
-      <p>「古川俊太」……そうだ、僕の名前だ。</p>
-      <p>僕はABEMAで広告配信基盤のバックエンドを作っている。昔はモバイルゲームの画面も設計していた。</p>
-      <div class="ticket" id="profile-tip">
-        <small>◆　記憶のかけら</small>
-        <p>門の向こうに、僕の仕事の記憶やスキルが散らばっている。取り戻した記憶は、メニューの「持ち物」に残る。</p>
-        <a href="#inventory" class="text">持ち物で記憶を読み返す →</a>
-      </div>
+      <p class="occupation">バックエンドエンジニア</p>
+      <p>ABEMAの広告配信基盤を開発。モバイルゲームの画面設計から、ライブ配信を支えるバックエンドの開発・運用までを経験。</p>
     </section>
     {{ $terminal := resources.Get "models/lobby.glb" | fingerprint }}
     <section data-src="{{ partial "room-url.html" "lobby" }}" data-model="{{ $terminal.RelPermalink }}" id="lobby" data-room="LOBBY">

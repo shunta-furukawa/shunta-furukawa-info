@@ -165,7 +165,7 @@ function renderBag() {
   byId('tip').hidden = complete;
   byId('tip').textContent = bag.count()
     ? '取り戻した記憶を、持ち物から読み返そう。'
-    : '名前が思い出せない。ロビーの中央のコンパスを調べよう。';
+    : 'ロビー中央のコンパスを調べると、プロフィールカードが手に入ります。';
   const collected = [],
     missing = [];
   souvenirs.forEach(({ id, name }, i) => {
@@ -362,8 +362,9 @@ function route() {
   const fresh = receipt === key;
   receipt = undefined;
   byId('mission-clear').hidden = !fresh || !byId('mission-clear').textContent;
-  byId('profile-tip').hidden =
-    !fresh || key !== 'profile' || bag.count() === souvenirs.length;
+  const voice = byId('pickup-voice');
+  voice.hidden = true;
+  voice.querySelector('span').textContent = '';
   if (key === 'missions') {
     show(target, 'MISSIONS');
     return;
@@ -397,6 +398,13 @@ function route() {
       return;
     }
     if (item) {
+      if (fresh && (key === 'profile' || bag.count() === souvenirs.length)) {
+        voice.querySelector('span').textContent =
+          bag.count() === souvenirs.length
+            ? 'そうだ。これが僕だ。全部、思い出した。'
+            : '「古川俊太」……\nそうだ、僕の名前だ。';
+        voice.hidden = false;
+      }
       byId('receipt').hidden = false;
       byId('loot').textContent =
         '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
