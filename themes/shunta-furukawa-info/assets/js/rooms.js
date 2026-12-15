@@ -171,6 +171,15 @@ function inspect(index) {
   }
   const item = lists.get(room)[index];
   if (!item) return;
+  if (!stage.hidden && locked(item) && game?.operate) {
+    const studio = byId('studio');
+    byId('receipt').hidden = true;
+    game.operate(studio, item, () => {
+      if (panel.open && !studio.hidden && locked(item)) collect(item.id);
+    });
+    show(studio, 'WORKS');
+    return;
+  }
   if (item.id && catalog.has(item.id)) collect(item.id);
   else linkTo(item.id || item.hash.slice(1));
 }
@@ -313,6 +322,16 @@ function route() {
         : '';
     }
     const section = target.closest('section');
+    if (fresh && section.id === 'works' && !stage.hidden) {
+      const stops = lists.get(section);
+      const count = stops.filter((stop) => !locked(stop)).length;
+      byId('record').textContent =
+        (count === stops.length
+          ? 'ON AIR　放送開始！'
+          : '放送準備　' + count + ' / ' + stops.length) +
+        '　' +
+        byId('record').textContent;
+    }
     if (fresh && section.id === 'career') {
       const stops = lists.get(section);
       const total = stops.length;

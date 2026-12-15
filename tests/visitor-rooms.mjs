@@ -132,8 +132,10 @@ test(
     await p.locator('#theme-color').dispatchEvent('change');
     assert.equal(await accent(), '#42ccff');
     await p.tap('#reset-pink');
+    assert(!requests.some((r) => r.includes('/models/works.')));
     await p.tap('.directory [href="#works"]');
     await loaded('works');
+    assert(requests.some((r) => r.includes('/models/works.')));
     await shot('works1360');
     // Tapping the distant object cannot grant an item.
     await p.touchscreen.tap(680, 250);
@@ -141,8 +143,24 @@ test(
     assert.deepEqual((await saved()).slots[0].souvenirs, ['profile']);
     assert.equal(await p.locator('dialog[open]').count(), 0);
     await run();
-    assert.equal(await p.locator('#inspect').textContent(), '拾う');
+    assert.equal(await p.locator('#inspect').textContent(), '起動');
     await p.keyboard.press('f');
+    await p.waitForSelector('#studio:visible');
+    const keys = p.locator('#studio button');
+    await keys.first().tap();
+    assert.match(
+      await p.locator('#studio [role=status]').textContent(),
+      /途切れ/,
+    );
+    assert.deepEqual((await saved()).slots[0].souvenirs, ['profile']);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('#inspect:enabled');
+    await p.tap('#inspect');
+    await p.waitForSelector('#studio:visible');
+    await shot('console');
+    await keys.nth(1).tap();
+    assert.equal(await keys.count(), 1);
+    await keys.first().tap();
     await p.waitForSelector('#works-live:visible');
     assert.match(await p.locator('#loot').textContent(), /手に入れた/);
     assert.equal(await p.locator('#works-live .links a:visible').count(), 0);

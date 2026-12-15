@@ -55,6 +55,7 @@
       <p id="tip"></p>
       <ol id="items"></ol>
     </section>
+    <section id="studio" data-room="STUDIO" hidden></section>
     <section id="locked" data-room="LOCKED">
       <p class="kicker">未取得</p><h2>？？？</h2>
       <p id="clue"></p>
@@ -99,7 +100,7 @@
     </section>
     {{ range $i,$room := $data.rooms }}
     <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}"
-      {{ if eq .id "career" }}{{ with resources.Get "models/career.glb" | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
+      {{ if in (slice "career" "works") .id }}{{ with resources.Get (printf "models/%s.glb" .id) | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}

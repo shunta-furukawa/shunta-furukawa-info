@@ -798,3 +798,36 @@ body:not(.enhanced) #tutorial {
   font-size: 14px;
   font-weight: 700;
 }
+
+#studio .monitor, #studio .switches {
+  display: flex;
+  gap: 6px;
+  text-align: center;
+}
+#studio .monitor {
+  margin: 24px 0 10px;
+  background: repeating-linear-gradient(#0a0911 0 3px, #12111c 3px 5px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px 5px;
+  font-size: clamp(12px, 3.4vw, 18px);
+  color: var(--label);
+}
+#studio .monitor span, #studio button {
+  flex: 1;
+  padding: 12px 0;
+  font-weight: 800;
+}
+#studio .monitor span + span { border-left: 1px solid var(--line); }
+#studio button {
+  min-height: 50px;
+  background: #302f40;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: 0 3px 0 #101019;
+}
+#studio button:only-child, #studio button:hover, #studio button:focus-visible {
+  color: var(--ink);
+  background: var(--accent);
+}
+#studio [role=status] { margin-top: 18px; min-height: 3.7em; }

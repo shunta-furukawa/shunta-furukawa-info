@@ -1,3 +1,4 @@
+import { createSet } from './set.js';
 // The concourse opens onto the tracks at -Z. A stop's position, interaction
 // radius and pointer target all travel with its story, including on save changes.
 const exhibits = ['Scroll', 'Mobile', 'Compass', 'Meter', 'Console'];
@@ -51,42 +52,20 @@ function dateBoard(T, date, material) {
 }
 
 export function build({ T, model, items, color }) {
-  const group = new T.Group(),
-    parts = new Map(),
-    marks = [],
-    obstacles = [];
-  const basic = (options) =>
-    new T.MeshBasicMaterial({ toneMapped: false, ...options });
-  const plain = basic({ vertexColors: true, side: T.DoubleSide });
-  const trim = basic({ vertexColors: true, side: T.DoubleSide, color });
-  const ink = basic({ color: 0x272531 }),
-    white = basic({ color: 0xffffff }),
-    pink = basic({ color });
-  for (const mesh of [...model.children]) {
-    const key = mesh.name.replace(/_Pink$/, '');
-    if (!parts.has(key)) parts.set(key, new T.Group());
-    mesh.material.dispose();
-    mesh.material = key === mesh.name ? plain : trim;
-    parts.get(key).add(mesh);
-  }
-  function put(name, x, y, z, parent = group) {
-    const o = parts.get(name).clone();
-    o.name = name;
-    o.position.set(x, y, z);
-    parent.add(o);
-    return o;
-  }
-  function mesh(geometry, material, x, y, z, parent = group) {
-    const o = new T.Mesh(geometry, material);
-    o.position.set(x, y, z);
-    parent.add(o);
-    return o;
-  }
-  function ground(g, mat, x, y, z) {
-    const o = mesh(g, mat, x, y, z);
-    o.rotation.x = -Math.PI / 2;
-    return o;
-  }
+  const {
+    group,
+    marks,
+    obstacles,
+    basic,
+    ink,
+    white,
+    pink,
+    trim,
+    put,
+    mesh,
+    ground,
+    pick,
+  } = createSet(T, model, color);
   put('Hall', 0, 0, 0);
   put('Platform', 0, 0, 0);
   const shadow = ground(
@@ -208,20 +187,6 @@ export function build({ T, model, items, color }) {
     marks.push({ x, z, stone, object: stand, sync });
   }
   marks.push({ x: 0, z: 17.3, object: exit, exit: true });
-
-  const ray = new T.Raycaster();
-  function pick(camera, x, y) {
-    ray.setFromCamera({ x, y }, camera);
-    const targets = marks.flatMap((m) =>
-      [m.object, m.stone].filter((o) => o?.visible),
-    );
-    const hit = ray.intersectObjects(targets, true)[0];
-    if (!hit) return -1;
-    let part = hit.object;
-    while (part.parent !== group) part = part.parent;
-    if (part === exit) return -2;
-    return marks.findIndex((m) => m.object === part || m.stone === part);
-  }
 
   const low = new T.Vector3(-21, 3, -12.9),
     high = new T.Vector3(21, 12, 25);
