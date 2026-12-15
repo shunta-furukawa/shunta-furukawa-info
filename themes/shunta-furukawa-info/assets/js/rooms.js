@@ -54,7 +54,7 @@ function task(key) {
   if (room?.id !== 'tutorial' || !key || done.has(key)) return;
   done.add(key);
   if (key === 'chip')
-    byId('hint').textContent = 'そのまま正面のゲートを通り抜けよう';
+    byId('hint').textContent = '見覚えのある港だ。正面のゲートを抜けよう';
   const li = document.querySelector('[data-task="' + key + '"]');
   if (li) {
     li.classList.add('done');
@@ -77,7 +77,55 @@ function hint(text) {
     el.hidden = true;
   }, 5000);
 }
+// The inventory is the mission log. Old saves, out-of-order finds and
+// slot switches need no separate flags or migration.
+const chapters = all('[data-chapter]').map((card, index) => {
+  const key = card.dataset.chapter;
+  const ids = souvenirs
+    .map(({ id }) => id)
+    .filter((id) => id === key || id.startsWith(key + '-'));
+  return { card, ids, number: '0' + (index + 1) };
+});
+function updateMissions() {
+  const profile = bag.has('profile');
+  let cleared = 0;
+  for (const { card, ids, number } of chapters) {
+    const count = ids.filter((id) => bag.has(id)).length;
+    const complete = count === ids.length;
+    if (complete) cleared++;
+    card.classList.toggle('cleared', complete);
+    card.querySelector('small').textContent =
+      'MISSION ' +
+      number +
+      '　' +
+      (complete ? '✓ CLEAR' : count + ' / ' + ids.length);
+  }
+  byId('mission-link').querySelector('span').textContent =
+    cleared + ' / ' + chapters.length;
+  const link = chapters[0].card.querySelector('a');
+  link.href = profile ? '#profile' : '#lobby';
+  link.textContent = profile ? 'プロフィールカードを読む →' : 'ロビーへ →';
+  byId('objective').hidden = room !== home || cleared === chapters.length;
+  updateObjective(false);
+}
+function updateObjective(atCompass) {
+  const objective = byId('objective');
+  if (objective.hidden) return;
+  const named = bag.has('profile');
+  objective.querySelector('small').textContent = named
+    ? 'MEMORY　' + bag.count() + ' / ' + souvenirs.length + '　›'
+    : 'MISSION 01　›';
+  objective.querySelector('strong').textContent = named
+    ? '失った記憶を取り戻そう'
+    : '僕は誰だ？';
+  objective.querySelector('span').textContent = named
+    ? '門の先で、僕の仕事やスキルを思い出そう'
+    : atCompass
+      ? '針の下にカードがある。「調べる」を押そう'
+      : '名前が思い出せない。中央のコンパスを調べよう';
+}
 function updateItems() {
+  updateMissions();
   for (const item of souvenirs)
     byId(item.id).dataset.locked = String(!bag.has(item.id));
   for (const note of all('[data-pair]'))
@@ -106,11 +154,18 @@ function updateItems() {
 }
 function renderBag() {
   const complete = bag.count() === souvenirs.length;
+  const memory = byId('memory');
+  const known = bag.has('profile');
+  memory.querySelector('img').hidden = !known;
+  memory.querySelector('b').hidden = known;
+  memory.querySelector('strong').textContent = known ? '古川 俊太' : '？？？';
+  memory.querySelector('small').textContent =
+    'MEMORY　' + Math.floor((bag.count() * 100) / souvenirs.length) + '%';
   byId('album-complete').hidden = !complete;
   byId('tip').hidden = complete;
   byId('tip').textContent = bag.count()
-    ? '持ち物を選んで記録を読み返そう。'
-    : 'まずはロビーの中央にあるコンパスを調べてみよう。';
+    ? '取り戻した記憶を、持ち物から読み返そう。'
+    : '名前が思い出せない。ロビーの中央のコンパスを調べよう。';
   const collected = [],
     missing = [];
   souvenirs.forEach(({ id, name }, i) => {
@@ -156,6 +211,15 @@ function linkTo(id) {
 }
 function collect(id) {
   if (bag.collect(id, accent)) {
+    const chapter = chapters.find(({ ids }) => ids.includes(id));
+    const complete = bag.count() === souvenirs.length;
+    const banner = byId('mission-clear');
+    banner.href = complete ? '#inventory' : '#missions';
+    banner.textContent = complete
+      ? '◆　MEMORY COMPLETE　結末を見る →'
+      : chapter.ids.every((key) => bag.has(key))
+        ? '✓　MISSION ' + chapter.number + ' CLEAR　›'
+        : '◆　MEMORY　' + bag.count() + ' / ' + souvenirs.length + '　›';
     receipt = id;
     updateItems();
     game?.refreshItems();
@@ -227,7 +291,8 @@ function menu() {
   if (!stage.hidden && !panel.open) linkTo('menu');
 }
 function loadRoom(previousId) {
-  if (game && !stage.hidden) game.enter(room, lists.get(room), accent, previousId);
+  if (game && !stage.hidden)
+    game.enter(room, lists.get(room), accent, previousId);
 }
 // In low-power mode each numbered spot still takes a deliberate search.
 function searchRoom() {
@@ -266,7 +331,9 @@ function route() {
   const article = target?.matches('article[data-stop]') ? target : null;
   const overlay =
     article ||
-    ['contact', 'profile', 'guide', 'menu', 'inventory'].includes(key);
+    ['contact', 'profile', 'guide', 'menu', 'inventory', 'missions'].includes(
+      key,
+    );
   const next = overlay
     ? room || article?.closest('section') || home
     : target?.matches('section[data-src]')
@@ -287,12 +354,20 @@ function route() {
       tip.textContent = matchMedia('(pointer:coarse)').matches
         ? '左下のスティックでチップを拾おう'
         : 'W A S D  ／  矢印キーでチップを拾おう';
+    updateMissions();
     loadRoom(previousId);
   }
   document.title = room.dataset.room + ' | Shunta Furukawa';
   byId('receipt').hidden = true;
   const fresh = receipt === key;
   receipt = undefined;
+  byId('mission-clear').hidden = !fresh || !byId('mission-clear').textContent;
+  byId('profile-tip').hidden =
+    !fresh || key !== 'profile' || bag.count() === souvenirs.length;
+  if (key === 'missions') {
+    show(target, 'MISSIONS');
+    return;
+  }
   if (key === 'menu') {
     show(home, 'MENU', true);
     return;
@@ -327,7 +402,9 @@ function route() {
         '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
       byId('record').textContent = fresh
         ? bag.persistent
-          ? 'セーブしました'
+          ? (key.startsWith('skills-')
+              ? 'スキルを取り戻した'
+              : '記憶が戻った') + '　·　持ち物に保存しました'
           : '端末に保存できません。今回のみ有効です。'
         : '';
     }
@@ -359,7 +436,7 @@ function route() {
       byId('record').textContent = status + '　' + byId('record').textContent;
     }
     if (fresh && bag.count() === souvenirs.length)
-      byId('record').textContent += '　◆ 全記録を収集！ 持ち物を開こう';
+      byId('record').textContent += '　◆ すべての記憶が戻った！ 持ち物を開こう';
     for (const card of all('article', section)) card.hidden = card !== target;
     show(section, section.dataset.room);
     return;
@@ -383,6 +460,7 @@ async function launch() {
     const module = await import(stage.dataset.scene);
     game = await module.createStage(byId('viewport'), stage.dataset.model, {
       task,
+      updateObjective,
       inspect,
       hint,
       fail,

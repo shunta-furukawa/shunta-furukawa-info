@@ -184,7 +184,7 @@ function symbol(c, w, h, i) {
   }
 }
 
-export function build({ T, paint, model, items, color, previousId }) {
+export function build({ T, paint, model, items, color, previousId, profile }) {
   const group = new T.Group(),
     marks = [],
     obstacles = [{ x: 0, z: 0, r: 4.42 }];
@@ -269,9 +269,30 @@ export function build({ T, paint, model, items, color, previousId }) {
     2.5,
     0,
   );
+  // Billboard the clue so it stays legible from all five return paths.
+  const icon = paint(128, 128, (c) => {
+    c.translate(64, 64);
+    c.rotate(Math.PI / 4);
+    c.fillStyle = '#101019';
+    c.fillRect(-44, -44, 88, 88);
+    c.fillStyle = '#fff';
+    c.fillRect(-37, -37, 74, 74);
+    c.rotate(-Math.PI / 4);
+    c.fillStyle = '#101019';
+    c.fillRect(-6, -27, 12, 34);
+    c.fillRect(-6, 14, 12, 12);
+  });
+  const clue = add(
+    new T.PlaneGeometry(2, 2),
+    basic({ map: icon, color, alphaTest: 0.5 }),
+    0,
+    5.6,
+    0,
+  );
+  clue.userData.index = -4;
   compass.userData.index = -4;
   const rays = [],
-    targets = [compass];
+    targets = [compass, clue];
   gates.forEach((key, i) => {
     const angle = (i - 2) * 0.476;
     const [x, z] = at(angle, radius);
@@ -341,7 +362,7 @@ export function build({ T, paint, model, items, color, previousId }) {
     ray.setFromCamera({ x, y }, camera);
     const result = ray
       .intersectObjects(targets, false)
-      .find((h) => h.object.parent.visible);
+      .find((h) => h.object.visible && h.object.parent.visible);
     return result?.object.userData.index ?? -1;
   }
   const target = new T.Vector3(),
@@ -398,6 +419,9 @@ export function build({ T, paint, model, items, color, previousId }) {
         t > 0 && t < 1.15 && Math.hypot(x - p.x - t * dx, z - p.z - t * dz) < r
       );
     }
+    clue.visible = profile?.dataset.locked === 'true' && near !== -1;
+    clue.quaternion.copy(camera.quaternion);
+    clue.position.y = 5.6 + (reduced ? 0 : 0.16 * Math.sin(time * 0.004));
     needle.visible = !blocks(0, 0, 3.95);
     let active = near;
     let closest = Infinity;
@@ -435,11 +459,14 @@ export function build({ T, paint, model, items, color, previousId }) {
     fog,
     marks,
     obstacles,
-    spawn: origin ? [origin.x, origin.z, origin.angle + Math.PI] : [-5.5, 13, 0],
+    spawn: origin
+      ? [origin.x, origin.z, origin.angle + Math.PI]
+      : [-5.5, 13, 0],
     radius: 23.58,
     pick,
     view,
     tint(value) {
+      clue.material.color.set(value);
       trim.color.set(value);
       pink.color.set(value);
     },
