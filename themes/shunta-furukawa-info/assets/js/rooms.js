@@ -1,3 +1,4 @@
+import { createTitle } from './room-title.js';
 import { createDialogue } from './room-dialogue.js';
 import { starDrop } from './star-drop.js';
 import { createBag } from './room-bag.js';
@@ -43,7 +44,8 @@ function save(k, value) {
     localStorage.setItem('sf-rooms-' + k, value);
   } catch {}
 }
-const start = get('visited') ? 'lobby' : 'tutorial';
+const layout = document.querySelector('.layout');
+const titleScreen = byId('title-screen');
 let room,
   game,
   loading = false,
@@ -68,6 +70,15 @@ const voice = byId('pickup-voice');
 const dialogue = createDialogue(voice, document.querySelector('.layout'));
 const home = byId('lobby');
 const bag = createBag(() => localStorage);
+const title = createTitle(bag, (destination) => {
+  done.clear();
+  for (const li of all('[data-task]')) {
+    li.classList.remove('done');
+    li.removeAttribute('aria-label');
+  }
+  history.replaceState(null, '', '#' + destination);
+  route();
+});
 const catalog = new Map(souvenirs.map((item) => [item.id, item]));
 const locked = (el) => el.dataset.locked === 'true';
 let receipt, hintTimer;
@@ -319,7 +330,28 @@ function searchRoom() {
 }
 function route() {
   if (!voice.hidden) dialogue.stop();
-  let key = location.hash.slice(1) || start;
+  let key = location.hash.slice(1) || 'title';
+  if (key === 'title') {
+    if (room) bag.play(room.id, true);
+    clearTimeout(hintTimer);
+    stopBeat();
+    stopStars();
+    panel.close();
+    game?.leave();
+    stage.hidden = layout.hidden = true;
+    room = null;
+    document.title = 'Shunta Furukawa';
+    title.show();
+    return;
+  }
+  const starting = !room;
+  if (starting) {
+    title.hide();
+    layout.hidden = false;
+    updateItems();
+    applyTheme(bag.color);
+    setMode();
+  }
   if (legacy.includes(key)) {
     location.replace('/harbor/' + location.hash);
     return;
@@ -346,7 +378,7 @@ function route() {
   const previousId = room?.id;
   const changed = room !== next;
   room = next;
-  if (room.id !== 'tutorial') save('visited', 'yes');
+  if (changed && !overlay) bag.play(room.id);
   if (changed) {
     clearTimeout(hintTimer);
     const training = room.id === 'tutorial';
@@ -360,6 +392,7 @@ function route() {
         : 'W A S D  ／  矢印キーでチップを拾おう';
     updateMissions();
     loadRoom(previousId);
+    if (starting && !game) launch();
   }
   document.title = room.dataset.room + ' | Shunta Furukawa';
   byId('receipt').hidden = true;
@@ -474,6 +507,7 @@ async function launch() {
       fail,
     });
     loading = false;
+    if (!room) return;
     loadRoom();
     game.freeze(panel.open);
   } catch (e) {
@@ -515,6 +549,10 @@ function applyTheme(color) {
 function init() {
   const theme = byId('theme');
   function restore() {
+    if (!titleScreen.hidden) {
+      title.refresh();
+      return;
+    }
     bag.refresh();
     updateItems();
     applyTheme(bag.color);
@@ -614,12 +652,11 @@ function init() {
   };
   byId('beat').hidden = false;
   document.body.classList.add('enhanced');
-  if (!location.hash)
-    history.replaceState(null, '', '#' + (readOnly ? 'lobby' : start));
   window.addEventListener('hashchange', route);
-  setMode();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && room) bag.play(room.id, true);
+  });
   route();
-  launch();
 }
 // Single clock for note positions and scoring. Starting audio requires a tap.
 const hit = byId('hit'),

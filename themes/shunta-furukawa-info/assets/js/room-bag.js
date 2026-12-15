@@ -10,7 +10,9 @@ function owns(slot, item) {
     slot &&
     item &&
     (slot.souvenirs.includes(item.id) ||
-      (item.legacy && slot.items.includes(item.legacy))),
+      (!slot.rooms?.independent &&
+        item.legacy &&
+        slot.items.includes(item.legacy))),
   );
 }
 
@@ -30,7 +32,12 @@ export function createBag(storage) {
         );
         saves = [
           Array.isArray(old) && old.length
-            ? normalizeSave({ ...blankSave(), items: old, visited: old })
+            ? normalizeSave({
+                ...blankSave(),
+                updated: 0,
+                items: old,
+                visited: old,
+              })
             : null,
           null,
           null,
@@ -62,6 +69,7 @@ export function createBag(storage) {
           ...before,
           souvenirs: saves[active].souvenirs,
           updated: saves[active].updated,
+          ...(saves[active].rooms && { rooms: saves[active].rooms }),
         };
       }
       storage().setItem(key, JSON.stringify({ ...raw, active }));
@@ -80,6 +88,62 @@ export function createBag(storage) {
     },
     get color() {
       return saves[active]?.color ?? initialColor();
+    },
+    file(i) {
+      const slot = saves[i];
+      if (!slot || (slot.rooms?.played === 0 && !slot.souvenirs.length))
+        return null;
+      const played = slot.rooms?.played ?? raw?.slots[i]?.updated;
+      return {
+        played: Number.isFinite(played) ? played : null,
+        room: slot.rooms?.room || 'lobby',
+        count: this.count(i),
+        version: JSON.stringify(raw?.slots[i]),
+      };
+    },
+    play(room, existingOnly = false) {
+      const index = active;
+      const version = existingOnly && this.file(index)?.version;
+      refresh();
+      if (
+        index !== active ||
+        (existingOnly && (!version || version !== this.file(active)?.version))
+      )
+        return;
+      const slot = (saves[active] ??= {
+        ...blankSave(),
+        color: initialColor(),
+      });
+      slot.rooms = { ...slot.rooms, room, played: Date.now() };
+      if (persistent) {
+        raw.slots[active] = {
+          ...(raw.slots[active] ?? slot),
+          rooms: slot.rooms,
+        };
+        write();
+      }
+    },
+    reset(i, version) {
+      refresh();
+      if (
+        !persistent ||
+        !slots.includes(i) ||
+        !version ||
+        this.file(i)?.version !== version
+      )
+        return false;
+      // Keep the original harbor game intact. Its old exhibits must no longer
+      // grant the memories that the player just chose to clear.
+      const rooms = { independent: true, played: 0 };
+      const previous = raw.slots[i];
+      raw.slots[i] = { ...previous, rooms, souvenirs: [] };
+      write();
+      if (!persistent) {
+        raw.slots[i] = previous;
+        return false;
+      }
+      saves[i] = normalizeSave(raw.slots[i]);
+      return true;
     },
     count(i = active) {
       return souvenirs.filter((item) => owns(saves[i], item)).length;
@@ -100,6 +164,7 @@ export function createBag(storage) {
       const slot = (saves[active] ??= { ...blankSave(), color });
       slot.souvenirs.push(id);
       slot.updated = Date.now();
+      if (slot.rooms) slot.rooms.played = slot.updated;
       write(true);
       return true;
     },

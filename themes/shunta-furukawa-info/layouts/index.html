@@ -2,6 +2,7 @@
 {{ $data := hugo.Data.rooms }}
 {{ $scene := resources.Get "js/room-stage.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint }}
 {{ $model := resources.Get "models/explorer-a.glb" | fingerprint }}
+{{ partial "room-title.html" . }}
 <dialog id="panel" aria-labelledby="panel-title">
   <div class="edge">
     <span id="panel-title"></span>
@@ -58,6 +59,7 @@
         <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
       </details>
       <button id="reading">軽量モード</button>
+      <a href="#title" id="to-title">タイトルへ戻る</a>
     </div>
     <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#inventory">持ち物</a><a href="#lobby">ロビー</a></div>
     <section id="missions" data-room="MISSIONS">

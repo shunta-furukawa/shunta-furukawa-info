@@ -116,3 +116,61 @@ test('share links keep v1 and v2 compatible and v3 checks the new bit field', ()
   assert.throws(() => decodeSave(bad.toString('base64url')));
   assert.throws(() => decodeSave(code.slice(0, 46)));
 });
+
+test('reset clears only one portfolio and suppresses old harbor credit after reload', () => {
+  const harbor = {
+    ...blankSave(),
+    items: ['profile'],
+    coins: [1, 2],
+    unlocked: [],
+    souvenirs: ['skills-pm'],
+    color: '#1199ff',
+    updated: 1000,
+    extra: 9,
+  };
+  const other = { ...blankSave(), souvenirs: ['works-live'] };
+  const storage = memory({
+    [key]: JSON.stringify({ active: 1, slots: [harbor, other, null] }),
+  });
+  const bag = createBag(() => storage);
+  assert.equal(bag.file(0).played, 1000);
+  assert.equal(bag.file(0).count, 2);
+  assert.equal(bag.reset(0, bag.file(0).version), true);
+  assert.equal(bag.active, 1);
+  assert.equal(bag.file(0), null);
+  const { slots } = JSON.parse(storage.getItem(key));
+  assert.deepEqual(slots[1], other);
+  assert.equal(slots[2], null);
+  assert.deepEqual(slots[0].coins, harbor.coins);
+  assert.deepEqual(slots[0].items, harbor.items);
+  assert.equal(slots[0].extra, 9);
+  const next = createBag(() => storage);
+  next.select(0);
+  assert.equal(next.count(), 0);
+  next.play('tutorial');
+  assert.equal(next.file(0).room, 'tutorial');
+  assert.equal(next.collect('profile', pink), true);
+  next.play('skills');
+  const reload = createBag(() => storage);
+  assert.equal(reload.count(), 1);
+  assert.equal(reload.file(0).room, 'skills');
+  assert(reload.file(0).played > 1000);
+});
+
+test('reset rejects changes since confirmation and blocked storage', () => {
+  const storage = memory();
+  const bag = createBag(() => storage);
+  bag.play('lobby');
+  const first = bag.file(0);
+  const second = createBag(() => storage);
+  second.collect('profile', pink);
+  assert.equal(bag.reset(0, first.version), false);
+  assert(bag.has('profile'));
+  const latest = bag.file(0);
+  storage.setItem = () => {
+    throw Error('readonly');
+  };
+  assert.equal(bag.reset(0, latest.version), false);
+  assert(bag.has('profile'));
+  assert(createBag(() => storage).has('profile'));
+});
