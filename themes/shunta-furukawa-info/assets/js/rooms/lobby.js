@@ -184,7 +184,7 @@ function symbol(c, w, h, i) {
   }
 }
 
-export function build({ T, paint, model, items, color }) {
+export function build({ T, paint, model, items, color, previousId }) {
   const group = new T.Group(),
     marks = [],
     obstacles = [{ x: 0, z: 0, r: 4.42 }];
@@ -347,7 +347,10 @@ export function build({ T, paint, model, items, color }) {
   const target = new T.Vector3(),
     eye = new T.Vector3(),
     aim = new T.Vector3();
-  let opening = true,
+  // Return at the inside approach point, facing the compass. Only first arrivals
+  // use the wide establishing shot from the far side of the square.
+  const origin = marks.find((m) => m.link.hash === '#' + previousId);
+  let opening = !origin,
     mix = 0;
   function view({
     camera,
@@ -432,7 +435,7 @@ export function build({ T, paint, model, items, color }) {
     fog,
     marks,
     obstacles,
-    spawn: [-5.5, 13, 0],
+    spawn: origin ? [origin.x, origin.z, origin.angle + Math.PI] : [-5.5, 13, 0],
     radius: 23.58,
     pick,
     view,

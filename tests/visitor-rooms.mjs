@@ -138,6 +138,7 @@ test(
     await p.keyboard.down('ArrowDown');
     await loaded('lobby');
     await p.keyboard.up('ArrowDown');
+    await shot('return-works390');
     assert(requests.some((r) => r.includes('/lobby.') && r.endsWith('.glb')));
     await p.setViewportSize(desktop);
     await p.waitForFunction(
@@ -341,7 +342,19 @@ test(
     await p.tap('#playroom a[href="#contact"]');
     await p.waitForSelector('#contact:visible');
     assert.equal(await p.locator('#tracks span').count(), 0);
+    // The gate directly behind the player must lead back to the same room.
     await p.tap('#close-panel');
+    for (const id of ['career', 'works', 'skills', 'feed', 'playroom']) {
+      await visit(id);
+      await loaded(id);
+      await p.tap('#pause');
+      await p.tap('#return-lobby');
+      await loaded('lobby');
+      await shot('return-' + id);
+      await p.keyboard.down('ArrowDown');
+      await loaded(id);
+      await p.keyboard.up('ArrowDown');
+    }
     await p.tap('#pause');
     await p.tap('#reading');
     await p.waitForSelector('#spots button');
