@@ -53,6 +53,12 @@
       <div class="total"><h2>持ち物</h2><strong id="progress"></strong></div>
       <progress id="meter" aria-label="収集状況"></progress>
       <p id="tip"></p>
+      <div class="ticket" id="album-complete" hidden>
+        <small>◆　COLLECTION COMPLETE</small>
+        <h3>全記録を集めました！</h3>
+        <p>港町を最後まで歩いてくれて、ありがとうございます。気になった仕事や、一緒に作ってみたいものがあれば、ぜひ聞かせてください。</p>
+        <a class="text" href="#contact">連絡先を見る →</a>
+      </div>
       <ol id="items"></ol>
     </section>
     <section id="studio" data-room="STUDIO" hidden></section>
@@ -100,7 +106,7 @@
     </section>
     {{ range $i,$room := $data.rooms }}
     <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}"
-      {{ if in (slice "career" "works" "skills") .id }}{{ with resources.Get (printf "models/%s.glb" .id) | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
+      {{ if in (slice "career" "works" "skills" "feed" "playroom") .id }}{{ with resources.Get (printf "models/%s.glb" .id) | fingerprint }}data-model="{{ .RelPermalink }}"{{ end }}{{ end }}>
       <p class="kicker">0{{ add 1 $i }}　 /　 {{ .en }}</p>
       <h2>{{ .title }}</h2>
       {{ if eq .id "career" }}
@@ -180,11 +186,15 @@
           <div id="beat" hidden><div id="lane"></div><button class="primary" id="hit">スタート</button><output id="score" aria-live="polite"></output></div>
           <noscript>プレイにはJavaScriptが必要です。</noscript>
         </article>
+        <article id="playroom-stars" data-stop="STARS" data-tab="星集め">
+          <h3>Star Drop</h3><p>星が着地する前に、光るカゴを同じ列へ。列をタップするか、左右キーで移動しよう。</p>
+          <div id="sky-game"><div id="tracks"></div><button class="primary" id="launch-stars">スタート</button><output id="stars-score" aria-live="polite"></output></div>
+        </article>
         <article id="playroom-harbor" data-stop="HARBOR" data-tab="港町">
           <h3>港町の探索</h3><p>走って、川を飛び越え、コインやアイテムを集める旧マップ。以前のセーブデータで続きから遊べます。</p>
           <a class="primary" href="/harbor/">港町で遊ぶ →</a>
         </article>
-        <a class="text" href="#contact">感想を送る →</a>
+        <a data-stop="MAIL" data-tab="連絡先" class="text" href="#contact">感想を送る →</a>
       {{ end }}
     </section>
     {{ end }}
