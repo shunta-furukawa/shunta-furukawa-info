@@ -20,6 +20,15 @@ test(
     const phone = { width: 390, height: 844 };
     const desktop = { width: 1360, height: 850 };
     const p = await browser.newPage({ viewport: phone, hasTouch: true });
+    await p.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const draw = proto.fillText;
+      window.signFonts = [];
+      proto.fillText = function (text, ...args) {
+        if (/^[A-Z]$/.test(text)) window.signFonts.push(this.font);
+        return draw.call(this, text, ...args);
+      };
+    });
     const errors = [],
       requests = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -49,11 +58,9 @@ test(
         JSON.parse(localStorage.getItem('shunta-save-slots-v1')),
       );
     const run = async () => {
-      await p.keyboard.down('Shift');
       await p.keyboard.down('ArrowUp');
       await p.waitForSelector('#inspect:enabled');
       await p.keyboard.up('ArrowUp');
-      await p.keyboard.up('Shift');
     };
     const task = (key) =>
       p.waitForSelector('[data-task="' + key + '"].done', {
@@ -79,6 +86,21 @@ test(
       y: 0,
       ...phone,
     });
+    assert.equal(await p.locator('[data-key="run"]').count(), 0);
+    assert(
+      await p.evaluate(() =>
+        Array.from(document.fonts).some(
+          (face) =>
+            face.family.toLowerCase().includes('unbounded') &&
+            face.weight === '800' &&
+            face.status === 'loaded',
+        ),
+      ),
+    );
+    const jump = await p.locator('[data-key="jump"]').boundingBox();
+    assert(jump.width >= 72 && jump.height >= 72);
+    await p.tap('[data-key="jump"]');
+    await task('jump');
     await p.mouse.move(160, 320);
     await p.mouse.down();
     await p.mouse.move(220, 300);
@@ -86,18 +108,36 @@ test(
     await p.mouse.move(160, 320);
     await p.mouse.up();
     const stick = await p.locator('#stick').boundingBox();
+    assert(stick.width >= 136 && stick.height >= 136);
     await p.mouse.move(
       stick.x + stick.width / 2,
       stick.y + stick.height * 0.25,
     );
     await p.mouse.down();
     await task('move');
-    await p.mouse.up();
-    await run();
     await task('chip');
-    await p.keyboard.press('f');
+    await p.evaluate(() => { window.signFonts.length = 0; });
     await loaded('lobby');
+    await p.mouse.up();
+    await task('door');
+    const fonts = await p.evaluate(() => window.signFonts);
+    assert(fonts.length >= 24 && fonts.every((f) => /unbounded/i.test(f)));
     await shot('lobby390');
+    // Follow a shallow stick tilt through WORKS, without pressing F.
+    const angle = -0.476;
+    const dx = 21.4 * Math.sin(angle) + 5.5,
+      dz = -21.4 * Math.cos(angle) - 13;
+    const scale = (stick.width * 0.18) / Math.hypot(dx, dz);
+    await p.mouse.move(
+      stick.x + stick.width / 2 + dx * scale,
+      stick.y + stick.height / 2 + dz * scale,
+    );
+    await p.mouse.down();
+    await loaded('works');
+    await p.mouse.up();
+    await p.keyboard.down('ArrowDown');
+    await loaded('lobby');
+    await p.keyboard.up('ArrowDown');
     assert(requests.some((r) => r.includes('/lobby.') && r.endsWith('.glb')));
     await p.setViewportSize(desktop);
     await p.waitForFunction(
@@ -132,7 +172,7 @@ test(
     await p.locator('#theme-color').dispatchEvent('change');
     assert.equal(await accent(), '#42ccff');
     await p.tap('#reset-pink');
-    assert(!requests.some((r) => r.includes('/models/works.')));
+    assert(!requests.some((r) => r.includes('/models/feed.')));
     await p.tap('.directory [href="#works"]');
     await loaded('works');
     assert(requests.some((r) => r.includes('/models/works.')));
@@ -254,7 +294,7 @@ test(
     await p.setViewportSize(phone);
     const fetched = (name) =>
       requests.some((path) => path.includes('/models/' + name + '.'));
-    assert(!fetched('feed') && !fetched('playroom'));
+    assert(!fetched('playroom'));
     await visit('feed');
     await loaded('feed');
     assert(fetched('feed') && !fetched('playroom'));

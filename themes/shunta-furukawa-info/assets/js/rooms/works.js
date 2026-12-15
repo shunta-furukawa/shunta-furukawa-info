@@ -1,3 +1,4 @@
+import { lettering } from '../room-sign.js';
 import { createSet } from './set.js';
 import { operate } from './studio-console.js';
 
@@ -101,10 +102,9 @@ export function build({ T, model, items, color, paint }) {
     muted = basic({ color: 0x535067 });
   const label = (title) =>
     paint(768, 192, (ctx) => {
-      ctx.font = '900 140px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'white';
-      ctx.fillText(title, 384, 145, 740);
+      lettering(ctx, title, 384, 96, 722, 138);
     });
   const live = basic({ map: label('ON AIR'), transparent: true, color });
   const standby = basic({ map: label('STUDIO 06'), transparent: true });
@@ -167,10 +167,8 @@ export function build({ T, model, items, color, paint }) {
       graphic(c, key);
       c.fillStyle = '#fff';
       c.textAlign = 'center';
-      c.font = 'bold 79px sans-serif';
-      c.fillText(names[index], 320, 349);
-      c.font = 'bold 36px sans-serif';
-      c.fillText('0' + (index + 1), 61, 59);
+      lettering(c, names[index], 320, 318, 572, 81);
+      lettering(c, '0' + (index + 1), 61, 46, 89, 36);
     });
     mesh(
       new T.PlaneGeometry(4.28, 2.94),

@@ -54,7 +54,7 @@ function task(key) {
   if (room?.id !== 'tutorial' || !key || done.has(key)) return;
   done.add(key);
   if (key === 'chip')
-    byId('hint').textContent = '扉の前で「入る」か、門をタップ';
+    byId('hint').textContent = 'そのまま正面のゲートを通り抜けよう';
   const li = document.querySelector('[data-task="' + key + '"]');
   if (li) {
     li.classList.add('done');

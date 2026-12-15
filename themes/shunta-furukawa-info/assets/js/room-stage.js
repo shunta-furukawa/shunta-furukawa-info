@@ -1,11 +1,9 @@
+import { gatesFor, crossing } from './room-gates.js';
+import { lettering, loadLettering } from './room-sign.js';
 import * as T from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { createAvatar } from './explorer-avatar.js';
-import {
-  movementSpeed,
-  movementVector,
-  movePlayer,
-} from './explorer-physics.js';
+import { RUN_SPEED, movementVector, movePlayer } from './explorer-physics.js';
 import { createMovementFrame, followYaw } from './explorer-camera.js';
 import { jumpStep } from './explorer-save.js';
 import { pavingMaterial, planarUV, plazaLighting } from './plaza-art.js';
@@ -129,11 +127,9 @@ function gallery(room, labels, color, exhibit) {
       c.fillRect(0, 0, w, h);
       c.textAlign = 'center';
       c.fillStyle = color;
-      c.font = 'bold 48px sans-serif';
-      c.fillText(code, w / 2, 84, w - 58);
+      lettering(c, code, w / 2, 65, w - 58, 48);
       c.fillStyle = 'white';
-      c.font = '900 87px sans-serif';
-      c.fillText(title, w / 2, 209, w - 76);
+      lettering(c, title, w / 2, 178, w - 76, 94);
     });
   }
   function sign(x, y, z, width, height, code, title) {
@@ -257,6 +253,7 @@ export async function createStage(
   modelURL,
   { inspect, task, fail, hint },
 ) {
+  const letteringReady = loadLettering();
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   const world = new T.Scene(),
@@ -267,6 +264,7 @@ export async function createStage(
     renderer.dispose();
     throw e;
   });
+  await letteringReady;
   const { player } = avatar;
   const canvas = renderer.domElement;
   host.appendChild(canvas);
@@ -363,6 +361,7 @@ export async function createStage(
     else {
       removeStage();
       stage = gallery(room, labels, accent, galleryExhibit);
+      stage.gates = gatesFor(room, stage.marks);
       world.add(stage.group);
     }
   }
@@ -422,6 +421,7 @@ export async function createStage(
         next = gallery(room, labels, accent, galleryExhibit);
       }
       stage = next;
+      stage.gates = gatesFor(room, stage.marks);
       if (stage.background) world.background = stage.background;
       if (stage.fog) world.fog = stage.fog;
       world.add(stage.group);
@@ -465,7 +465,6 @@ export async function createStage(
     d: 'right',
     w: 'forward',
     s: 'back',
-    Shift: 'run',
     ' ': 'jump',
     q: 'q',
     e: 'e',
@@ -519,12 +518,14 @@ export async function createStage(
     const r = stick.getBoundingClientRect(),
       dx = e.clientX - r.left - r.width / 2,
       dz = e.clientY - r.top - r.height / 2;
-    const range = r.width * 0.36,
-      scale = Math.max(range, Math.hypot(dx, dz));
-    pad.x = dx / scale;
-    pad.z = dz / scale;
+    const range = r.width * 0.31;
+    const distance = Math.hypot(dx, dz);
+    const active = distance > r.width * 0.075;
+    pad.x = active ? dx / distance : 0;
+    pad.z = active ? dz / distance : 0;
+    const travel = Math.min(distance, range);
     stick.firstElementChild.style.transform =
-      'translate(' + pad.x * range + 'px,' + pad.z * range + 'px)';
+      'translate(' + pad.x * travel + 'px,' + pad.z * travel + 'px)';
   }
   stick.onpointerdown = (e) => {
     if (pad.id !== null) return;
@@ -596,9 +597,8 @@ export async function createStage(
     const manual = !!drag || time < manualUntil;
     const ix = pad.x + down('right') - down('left'),
       iz = pad.z + down('back') - down('forward');
-    const run = keys.has('run') || Math.hypot(pad.x, pad.z) > 0.9;
     const v = movementVector(ix, iz, movement.resolve(ix, iz, yaw, manual));
-    const speed = movementSpeed(run, jump.phase),
+    const speed = RUN_SPEED,
       ease = 1 - Math.exp(-dt * (ix || iz ? 15 : 20));
     velocity.x += (v.x * speed - velocity.x) * ease;
     velocity.z += (v.z * speed - velocity.z) * ease;
@@ -610,11 +610,16 @@ export async function createStage(
       stage.obstacles,
       stage.walkable ?? ((x, z) => Math.hypot(x, z) < (stage.radius ?? 15.25)),
     );
+    const gate = crossing(stage.gates, p, dest);
+    if (gate !== null) {
+      pause(true);
+      inspect(gate);
+      return;
+    }
     const distance = Math.hypot(dest.x - p.x, dest.z - p.z),
       moving = distance > 0.0001;
     if (moving) {
       task('move');
-      if (run) task('run');
       const delta = Math.atan2(velocity.x, velocity.z) - player.rotation.y;
       player.rotation.y +=
         Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 14);
@@ -625,7 +630,7 @@ export async function createStage(
     avatar.animate(
       dt,
       moving,
-      run,
+      true,
       jump.phase,
       reduced.matches,
       dt ? distance / dt : 0,
@@ -656,7 +661,8 @@ export async function createStage(
           : -3;
     if (index !== near) {
       near = index;
-      button.disabled = index === -3;
+      button.disabled =
+        index === -3 || stage.gates.some((gate) => gate.index === index);
       button.textContent =
         index === -2
           ? 'ロビーへ'
@@ -676,7 +682,7 @@ export async function createStage(
                   : labels[index]?.dataset.locked === 'false'
                     ? '読む'
                     : stage.marks[index]?.action || '調べる';
-      if (index !== -3) document.getElementById('hint').hidden = true;
+      if (!button.disabled) document.getElementById('hint').hidden = true;
     }
     yaw = followYaw(
       yaw,

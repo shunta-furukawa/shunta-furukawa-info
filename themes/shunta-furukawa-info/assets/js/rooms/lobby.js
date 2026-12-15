@@ -1,3 +1,4 @@
+import { lettering } from '../room-sign.js';
 // Ferry terminal / Blender source in scripts/harbor/lobby.py.
 // Dependency injection keeps Three.js, input and the avatar in one shared bundle.
 const gates = ['Career', 'Works', 'Skills', 'Feed', 'Play'];
@@ -108,11 +109,8 @@ function stone(c, w, h) {
 function sign(c, w, h, label) {
   c.fillStyle = '#19191f';
   c.fillRect(0, 0, w, h);
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
   c.fillStyle = 'white';
-  c.font = '900 116px sans-serif';
-  c.fillText(label, w / 2, h * 0.55, w * 0.94);
+  lettering(c, label, w / 2, h / 2, w * 0.92, 106);
 }
 function symbol(c, w, h, i) {
   c.translate(w / 2, h / 2);
