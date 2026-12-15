@@ -174,9 +174,20 @@ test(
     await loaded('lobby');
     await run();
     await p.tap('#inspect');
-    await p.waitForSelector('#profile:visible');
-    assert.match(await p.innerText('#mission-clear'), /01 CLEAR/);
+    await p.waitForSelector('#pickup-voice.ready');
+    assert.equal(await p.isVisible('#panel'), false);
+    assert.equal(await p.isVisible('#stick'), false);
+    assert.equal(await p.innerText('.speaker'), '？？？');
+    assert.deepEqual((await saved()).slots[0].souvenirs, ['profile']);
+    await shot('dialogue');
+    await p.tap('#pickup-voice');
+    await p.waitForSelector('#pickup-voice.ready');
     assert.match(await p.innerText('#pickup-voice'), /僕の名前だ/);
+    assert.equal(await p.innerText('.speaker'), '古川 俊太');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('#profile:visible');
+    assert.equal(await p.isVisible('#pickup-voice'), false);
+    assert.match(await p.innerText('#mission-clear'), /01 CLEAR/);
     const profile = await p.innerText('#profile');
     assert.match(profile, /ABEMA/);
     assert.doesNotMatch(profile, /僕|記憶|……/);
@@ -421,10 +432,14 @@ test(
       itemIds.filter((id) => id !== 'profile'),
     );
     await p.goto(url + '?complete#lobby');
+    await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.tap('#compass');
+    await p.waitForSelector('#pickup-voice.ready');
+    await p.keyboard.press('Space');
+    assert.match(await p.innerText('#pickup-voice'), /全部、思い出した/);
+    await p.tap('#pickup-voice');
     await p.waitForSelector('#profile:visible');
     assert.match(await p.innerText('#mission-clear'), /MEMORY COMPLETE/);
-    assert.match(await p.innerText('#pickup-voice'), /全部、思い出した/);
     await p.tap('#mission-clear');
     await p.waitForSelector('#album-complete:visible');
     assert.equal(await p.isVisible('#pickup-voice'), false);
