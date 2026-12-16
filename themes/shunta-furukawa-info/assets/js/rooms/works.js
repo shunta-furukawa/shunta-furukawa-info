@@ -1,5 +1,5 @@
 import { lettering } from '../room-sign.js';
-import { createSet } from './set.js';
+import { createSet, collectible } from './set.js';
 import { operate } from './studio-console.js';
 
 // Position the six channels by stable save ID, independently of inventory order.
@@ -73,7 +73,7 @@ function graphic(c, key) {
   c.restore();
 }
 
-export function build({ T, model, items, color, paint }) {
+export function build({ T, itemMap, model, items, color, paint }) {
   const {
     group,
     marks,
@@ -122,10 +122,9 @@ export function build({ T, model, items, color, paint }) {
       );
       bars.push(bar);
     }
-  const stoneGeo = new T.OctahedronGeometry(0.46),
-    pad = new T.CircleGeometry(1.31, 40),
+  const pad = new T.CircleGeometry(1.31, 40),
     rimGeo = new T.RingGeometry(1.24, 1.36, 40);
-  const outline = basic({ side: T.BackSide, color: 0xffffff });
+
   const complete = () => items.every((item) => item.dataset.locked === 'false');
   function update() {
     sign.material = complete() ? live : standby;
@@ -148,9 +147,8 @@ export function build({ T, model, items, color, paint }) {
     obstacles.push({ x: pos.x, z: pos.z, r: 2.12 });
     ground(pad, dark, x, 0.057, z);
     const rim = ground(rimGeo, pink, x, 0.065, z);
-    const stone = mesh(stoneGeo, pink, x, 1.3, z);
-    stone.scale.y = 1.32;
-    mesh(stoneGeo, outline, 0, 0, 0, stone).scale.setScalar(1.046);
+    const stone = collectible(T, mesh, itemMap, item.id, pink, x, z);
+
     const light = mesh(
       new T.PlaneGeometry(1.91, 0.21),
       muted,
@@ -286,7 +284,7 @@ export function build({ T, model, items, color, paint }) {
     fog: new T.Fog(0x151425, 42, 110),
     hint: complete()
       ? '放送中　操作卓から作品を読み返せます'
-      : '放送スタジオ　光る石のそばで操作卓を起動しよう',
+      : '放送スタジオ　卓のそばで操作卓を起動しよう',
     tint(value) {
       for (const mat of [trim, pink, live]) mat.color.set(value);
     },

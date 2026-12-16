@@ -66,6 +66,10 @@ test(
       p.waitForSelector('[data-task="' + key + '"].done', {
         state: 'attached',
       });
+    const accept = async () => {
+      await p.tap('#take');
+      await p.tap('#examine');
+    };
     await p.goto(url);
     await p.waitForSelector('#title-screen:visible');
     assert.equal(
@@ -165,7 +169,7 @@ test(
     assert(requests.some((r) => r.includes('/lobby.') && r.endsWith('.glb')));
     await p.setViewportSize(desktop);
     await p.waitForFunction(
-      () => document.querySelector('canvas').width === 1360,
+      () => document.querySelector('#viewport canvas').width === 1360,
     );
     await shot('lobby1360');
     await p.tap('#pause');
@@ -185,10 +189,15 @@ test(
     await p.waitForSelector('#locked:visible');
     assert.equal(await p.locator('article:visible').count(), 0);
     await p.keyboard.press('Escape');
-    await p.waitForSelector('dialog:not([open])', { state: 'attached' });
+    await p.waitForSelector('#panel:not([open])', { state: 'attached' });
     await loaded('lobby');
     await run();
     await p.tap('#inspect');
+    await p.waitForSelector('#reward.live[open]');
+    await p.waitForTimeout(1600);
+    await shot('prize');
+    assert.equal(await p.isVisible('#profile'), false);
+    await p.tap('#take');
     await p.waitForSelector('#pickup-voice.ready');
     assert.equal(await p.isVisible('#panel'), false);
     assert.equal(await p.isVisible('#stick'), false);
@@ -200,6 +209,9 @@ test(
     assert.match(await p.innerText('#pickup-voice'), /僕の名前だ/);
     assert.equal(await p.innerText('.speaker'), '古川 俊太');
     await p.keyboard.press('Enter');
+    await p.waitForSelector('#examine:visible');
+    assert.equal(await p.isVisible('#profile'), false);
+    await p.tap('#examine');
     await p.waitForSelector('#profile:visible');
     assert.equal(await p.isVisible('#pickup-voice'), false);
     assert.match(await p.innerText('#mission-clear'), /01 CLEAR/);
@@ -218,6 +230,9 @@ test(
     assert.doesNotMatch(await p.innerText('#pages'), /僕の名前だ/);
     await shot('profile-read');
     await p.tap('#close-panel');
+    assert(await p.isDisabled('#inspect'));
+    await p.keyboard.press('f');
+    assert(!(await p.isVisible('#panel')));
     await p.tap('#pause');
     await p.tap('#theme summary');
     await p.locator('#theme-color').fill('#42ccff');
@@ -253,6 +268,7 @@ test(
     await keys.nth(1).tap();
     assert.equal(await keys.count(), 1);
     await keys.first().tap();
+    await accept();
     await p.waitForSelector('#works-live:visible');
     assert.match(await p.locator('#loot').textContent(), /手に入れた/);
     assert.equal(await p.locator('#works-live .links a:visible').count(), 0);
@@ -266,8 +282,7 @@ test(
     await p.tap('#back-panel');
     await p.waitForSelector('#slot:visible');
     await p.tap('#close-panel');
-    await p.waitForSelector('#inspect:enabled');
-    assert.equal(await p.locator('#inspect').textContent(), '読む');
+    assert(await p.isDisabled('#inspect'));
     await p.keyboard.press('i');
     await p.waitForSelector('#items a:visible');
     await shot('inventory');
@@ -301,6 +316,7 @@ test(
     await shot('skills390');
     await run();
     await p.tap('#inspect');
+    await accept();
     await p.waitForSelector('#skills-backend:visible');
     assert.match(await p.locator('#record').textContent(), /DOCKER/);
     assert.equal(await p.locator('[data-pair]:visible').count(), 0);
@@ -335,17 +351,17 @@ test(
     await shot('career390');
     await p.setViewportSize(desktop);
     await p.waitForFunction(
-      () => document.querySelector('canvas').width === 1360,
+      () => document.querySelector('#viewport canvas').width === 1360,
     );
     await shot('career1360');
     await run();
     await p.keyboard.press('f');
+    await accept();
     await p.waitForSelector('#career-201309:visible');
     assert.match(await p.locator('#record').textContent(), /1 \/ 5/);
     await shot('ticket');
     await p.tap('#close-panel');
-    await p.waitForSelector('#inspect:enabled');
-    assert.equal(await p.locator('#inspect').textContent(), '読む');
+    assert(await p.isDisabled('#inspect'));
     await p.setViewportSize(phone);
     const fetched = (name) =>
       requests.some((path) => path.includes('/models/' + name + '.'));
@@ -367,6 +383,7 @@ test(
     for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight');
     assert(await receive.isEnabled());
     await receive.tap();
+    await accept();
     await p.waitForSelector('#feed-x:visible');
     assert.match(await p.locator('#record').textContent(), /受信成功/);
     assert((await saved()).slots[0].souvenirs.includes('feed-x'));
@@ -425,10 +442,13 @@ test(
     await p.waitForSelector('#contact a[href^="mailto:"]:visible');
     assert.equal(await p.locator('#lane i').count(), 0);
     await visit('skills');
-    await p.locator('#spots button').first().tap();
+    await p.waitForSelector('#spots button:first-child:disabled');
+    await visit('inventory');
+    await p.tap('#items a[href="#skills-backend"]');
     await p.waitForSelector('#skills-backend:visible');
     await visit('skills');
     await p.locator('#spots button').nth(4).tap();
+    await accept();
     await p.waitForSelector('#skills-other [data-pair]:visible');
     await p.tap('#skills-other [data-pair] a');
     await p.waitForSelector('#skills-backend [data-pair]:visible');
@@ -449,14 +469,21 @@ test(
     await p.goto(url + '?complete#lobby');
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.tap('#compass');
+    await p.tap('#take');
     await p.waitForSelector('#pickup-voice.ready');
     await p.keyboard.press('Space');
     assert.match(await p.innerText('#pickup-voice'), /全部、思い出した/);
     await p.tap('#pickup-voice');
+    await p.tap('#examine');
     await p.waitForSelector('#profile:visible');
     assert.match(await p.innerText('#mission-clear'), /MEMORY COMPLETE/);
     await p.tap('#mission-clear');
     await p.waitForSelector('#album-complete:visible');
+    await p.evaluate(() => document.getElementById('item-atlas').decode());
+    const art = await p
+      .locator('#items canvas')
+      .evaluateAll((list) => list.map((c) => c.toDataURL()));
+    assert.equal(new Set(art).size, itemIds.length);
     assert.equal(await p.isVisible('#pickup-voice'), false);
     assert.doesNotMatch(await p.innerText('#inventory'), /僕|……/);
     assert.equal(await p.locator('#chapters .cleared').count(), 5);
@@ -477,6 +504,11 @@ test(
     assert.equal(await p.locator('#career-201811:visible').count(), 0);
     await visit('career');
     await p.locator('#spots button').last().tap();
+    await p.tap('#take');
+    await p.tap('#keep');
+    await p.waitForSelector('#spots button:last-child:disabled');
+    await visit('inventory');
+    await p.tap('#items a[href="#career-201811"]');
     await p.waitForSelector('#career-201811:visible');
     await p.goto(url + '?A=example');
     await p.waitForURL('**/harbor/**');

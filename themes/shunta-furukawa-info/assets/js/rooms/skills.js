@@ -1,5 +1,5 @@
 import { lettering } from '../room-sign.js';
-import { createSet } from './set.js';
+import { createSet, collectible } from './set.js';
 
 // Each cross-aisle pair powers one independent robot function.
 // Never rely on the Hugo sort order or the inventory bit number.
@@ -27,7 +27,7 @@ const circuits = [
   },
 ];
 
-export function build({ T, model, items, color, paint }) {
+export function build({ T, itemMap, model, items, color, paint }) {
   const {
     group,
     marks,
@@ -63,9 +63,8 @@ export function build({ T, model, items, color, paint }) {
   shadow.receiveShadow = true;
   obstacles.push({ x: 0, z: -11.6, r: 5.1 });
   const pads = new T.CircleGeometry(1.29, 40),
-    rimGeo = new T.RingGeometry(1.19, 1.31, 40),
-    stoneGeo = new T.OctahedronGeometry(0.48);
-  const edge = basic({ side: T.BackSide, color: 0xffffff });
+    rimGeo = new T.RingGeometry(1.19, 1.31, 40);
+
   const active = new Set();
   const sockets = new Map();
   const powered = (i) => circuits[i].sides.every(([key]) => active.has(key));
@@ -104,9 +103,9 @@ export function build({ T, model, items, color, paint }) {
         1.72,
         bench,
       );
-      const stone = mesh(stoneGeo, pink, x, 1.24, z);
-      stone.scale.y = 1.37;
-      mesh(stoneGeo, edge, 0, 0, 0, stone).scale.setScalar(1.05);
+      const item = items.find((el) => el.id === 'skills-' + key);
+      const stone = collectible(T, mesh, itemMap, item.id, pink, x, z);
+
       ground(pads, ink, x, 0.045, z);
       const rim = ground(rimGeo, pink, x, 0.06, z);
       const fitted = ground(
@@ -142,7 +141,6 @@ export function build({ T, model, items, color, paint }) {
         1.15,
         -11.6 + Math.sqrt(4.8 ** 2 - (2.67 - i * 0.66) ** 2),
       );
-      const item = items.find((el) => el.id === 'skills-' + key);
       function sync() {
         const enabled = item.dataset.locked === 'false';
         if (enabled) active.add(key);
@@ -279,7 +277,7 @@ export function build({ T, model, items, color, paint }) {
     hint:
       active.size === 6
         ? '工房　全回路が完成！'
-        : '工房　向かい合う石を集めてロボットを動かそう',
+        : '工房　向かい合う道具を集めてロボットを動かそう',
     tint(value) {
       trim.color.set(value);
       pink.color.set(value);

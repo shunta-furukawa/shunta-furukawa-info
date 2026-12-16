@@ -25,7 +25,7 @@ export function createDialogue(button, layout) {
   function write() {
     const [name, text] = pages[index];
     speaker.textContent = name;
-    cue.textContent = index === pages.length - 1 ? 'OPEN' : 'NEXT';
+    cue.textContent = 'NEXT';
     button.classList.remove('ready');
     button.setAttribute('aria-label', name + '。' + text + '　タップで進む');
     if (motion.matches) return reveal();

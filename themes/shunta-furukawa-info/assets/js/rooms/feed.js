@@ -1,3 +1,4 @@
+import { collectible } from './set.js';
 import { plaza } from './plaza.js';
 import { operate } from './tuner.js';
 
@@ -7,7 +8,7 @@ const stations = {
   'feed-github': { side: 1, label: 'GITHUB' },
 };
 export function build(options) {
-  const { T, items } = options;
+  const { T, itemMap, items } = options;
   const {
     room,
     put,
@@ -26,7 +27,7 @@ export function build(options) {
   const dish = put('Dish', 0, 7.9, -10);
   const waves = put('Waves', 0, 0, 0, dish);
   room.obstacles.push({ x: 0, z: -10, r: 4 });
-  const stoneGeo = new T.OctahedronGeometry(0.51);
+
   const tuned = new Set();
   for (const item of items) {
     const { side, label } = stations[item.id];
@@ -37,8 +38,8 @@ export function build(options) {
     sign(radio, label, 3.52, 0.86, 2.76, 1.09);
     const mark = spot(x, z, radio, 2.15);
     const lamp = mesh(new T.PlaneGeometry(2.92, 0.14), ink, 0, 3.65, 0, radio);
-    const stone = mesh(stoneGeo, pink, x, 1.3, z);
-    stone.scale.y = 1.38;
+    const stone = collectible(T, mesh, itemMap, item.id, pink, x, z);
+
     const check = ground(new T.PlaneGeometry(0.77, 0.77), white, x, 0.083, z);
     check.rotation.z = Math.PI / 4;
     mark.stone = stone;
@@ -64,7 +65,7 @@ export function build(options) {
     hint:
       tuned.size === 3
         ? '全局受信　持ち物から読み返せます'
-        : '星空通信局　光る石のそばで「受信」',
+        : '星空通信局　通信機のそばで「受信」',
     receipt(id) {
       bearing = stations[id].side * 0.54;
       scan = 2.7;
