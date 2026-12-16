@@ -65,3 +65,25 @@ export function createSet(T, model, color) {
     pick,
   };
 }
+
+// The outer ring takes the player's accent. Keep whites and blacks in the
+// printed artwork intact even when the theme is dark.
+export function collectible(T, mesh, itemMap, id, pink, x, z) {
+  const item = mesh(
+    new T.PlaneGeometry(1.85, 1.85),
+    new T.MeshBasicMaterial({
+      map: itemMap?.(id) ?? null,
+      alphaTest: 0.35,
+      side: T.DoubleSide,
+      toneMapped: false,
+    }),
+    x,
+    1.3,
+    z,
+  );
+  const rim = new T.Mesh(new T.RingGeometry(1, 1.04, 48), pink);
+  rim.name = 'pickup-ring';
+  rim.position.z = -0.05;
+  item.add(rim);
+  return item;
+}

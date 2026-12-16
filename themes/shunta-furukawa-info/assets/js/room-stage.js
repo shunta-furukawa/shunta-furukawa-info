@@ -1,3 +1,5 @@
+import { icon } from './keepsakes.js';
+import { reveal } from './room-reveal.js';
 import { gatesFor, crossing } from './room-gates.js';
 import { lettering, loadLettering } from './room-sign.js';
 import * as T from './vendor/three.module.js';
@@ -412,6 +414,20 @@ export async function createStage(
         next = module.build({
           T,
           paint,
+          itemMap(id) {
+            const map = new T.CanvasTexture(icon(id));
+            map.colorSpace = T.SRGBColorSpace;
+            const atlas = document.getElementById('item-atlas');
+            if (!atlas.naturalWidth)
+              atlas.addEventListener(
+                'load',
+                () => {
+                  if (!signal.aborted) map.needsUpdate = true;
+                },
+                { once: true },
+              );
+            return map;
+          },
           model: gltf.scene,
           previousId,
           profile: document.getElementById('profile'),
@@ -436,7 +452,7 @@ export async function createStage(
         room !== 'lobby' &&
         labels.some((item) => item.dataset.locked === 'true')
       )
-        hint('光る石に近づいて「拾う」');
+        hint('アイテムに近づいて「拾う」');
       pause(false);
     } catch (error) {
       if (signal.aborted) return;
@@ -567,13 +583,14 @@ export async function createStage(
     );
     if (hit === -1) return;
     if (hit === -4) {
+      if (document.getElementById('profile').dataset.locked === 'false') return;
       if (near === -1) inspect(-1);
       else hint('コンパスのそばで調べよう');
       return;
     }
     if (labels[hit]?.dataset.locked === 'true' && hit !== near) {
       hint(
-        '光る石に近づいて「' +
+        'アイテムに近づいて「' +
           (stage.action || (stage.operate ? '起動' : '拾う')) +
           '」',
       );
@@ -645,7 +662,6 @@ export async function createStage(
     if (!reduced.matches)
       for (const { stone } of stage.marks) {
         if (!stone?.visible) continue;
-        stone.rotation.y = time * 0.002;
         stone.position.y = 1.3 + 0.12 * Math.sin(time * 0.003);
       }
     const found = stage.marks.findIndex(
@@ -656,20 +672,22 @@ export async function createStage(
       ? -2
       : found >= 0
         ? found
-        : room === 'lobby' && Math.hypot(p.x, p.z) < 7
+        : room === 'lobby' &&
+            document.getElementById('profile').dataset.locked === 'true' &&
+            Math.hypot(p.x, p.z) < 7
           ? -1
           : -3;
     if (index !== near) {
       near = index;
       button.disabled =
-        index === -3 || stage.gates.some((gate) => gate.index === index);
+        index === -3 ||
+        labels[index]?.dataset.locked === 'false' ||
+        stage.gates.some((gate) => gate.index === index);
       button.textContent =
         index === -2
           ? 'ロビーへ'
           : index === -1
-            ? document.getElementById('profile').dataset.locked === 'true'
-              ? '調べる'
-              : '読む'
+            ? '調べる'
             : room === 'lobby'
               ? (labels[index]?.querySelector('strong')?.textContent || '') +
                 'へ'
@@ -680,7 +698,7 @@ export async function createStage(
                     ? stage.action || '起動'
                     : '拾う'
                   : labels[index]?.dataset.locked === 'false'
-                    ? '読む'
+                    ? '取得済み'
                     : stage.marks[index]?.action || '調べる';
       if (!button.disabled) document.getElementById('hint').hidden = true;
     }
@@ -732,6 +750,11 @@ export async function createStage(
       }
     }
     first = false;
+    for (const { stone } of stage.marks)
+      if (stone?.visible) {
+        stone.quaternion.copy(camera.quaternion);
+        if (!reduced.matches) stone.rotateZ(0.07 * Math.sin(time * 0.002));
+      }
     lighting.follow(p, stage.marks[near], dt);
     renderer.render(world, camera);
     if (!transit.hidden) {
@@ -767,6 +790,25 @@ export async function createStage(
     setColor,
     refreshItems,
     freeze,
+    reveal(id) {
+      const origin =
+        id === 'profile'
+          ? new T.Vector3(0, 2.68, 0)
+          : stage.marks[labels.findIndex((item) => item.id === id)].stone
+              .position;
+      return reveal({
+        renderer,
+        world,
+        camera,
+        player,
+        stage,
+        id,
+        color: accent,
+        origin,
+        reduced: reduced.matches,
+        dispose,
+      });
+    },
     get receipt() {
       return stage?.receipt;
     },

@@ -97,7 +97,12 @@ test('each pickup advances the dial and all five start the train, including afte
   assert(room.marks[0].stone.visible);
   assert.equal(train.position.x, 0);
   room.tint('#11aabb');
-  assert.equal(room.marks[0].stone.material.color.getHexString(), '11aabb');
+  assert.equal(
+    room.marks[0].stone
+      .getObjectByName('pickup-ring')
+      .material.color.getHexString(),
+    '11aabb',
+  );
   assert.equal(
     room.group.getObjectByName('Express_Pink').material.color.getHexString(),
     '11aabb',

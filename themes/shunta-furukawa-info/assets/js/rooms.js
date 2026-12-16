@@ -1,3 +1,4 @@
+import { icon } from './keepsakes.js';
 import { createTitle } from './room-title.js';
 import { createDialogue } from './room-dialogue.js';
 import { starDrop } from './star-drop.js';
@@ -119,9 +120,15 @@ function updateMissions() {
   }
   byId('mission-link').querySelector('span').textContent =
     cleared + ' / ' + chapters.length;
+  for (const gate of all('#lobby .directory a')) {
+    const prefix = gate.hash.slice(1) + '-';
+    gate.dataset.pending = String(
+      souvenirs.some(({ id }) => id.startsWith(prefix) && !bag.has(id)),
+    );
+  }
   const link = chapters[0].card.querySelector('a');
-  link.href = profile ? '#profile' : '#lobby';
-  link.textContent = profile ? 'プロフィールカードを読む →' : 'ロビーへ →';
+  link.href = profile ? '#inventory' : '#lobby';
+  link.textContent = profile ? '持ち物へ →' : 'ロビーへ →';
   const objective = byId('objective');
   objective.hidden = room !== home || cleared === chapters.length;
   objective.querySelector('small').textContent = profile
@@ -186,7 +193,7 @@ function renderBag() {
     serial.textContent = String(i + 1).padStart(2, '0');
     text.textContent = owned ? name : '？？？';
     meta.textContent = owned ? item.dataset.tab + '　›' : location;
-    entry.append(serial, text, meta);
+    entry.append(serial, icon(id), text, meta);
     row.append(entry);
     (owned ? collected : missing).push(row);
   });
@@ -210,6 +217,62 @@ function linkTo(id) {
   if (location.hash === '#' + id) route();
   else location.hash = id;
 }
+const reward = byId('reward'),
+  take = byId('take'),
+  choices = byId('prize-options');
+let scene;
+function closeReward() {
+  scene?.stop();
+  scene = undefined;
+  reward.close();
+  take.disabled = false;
+}
+function award(id, complete) {
+  panel.close();
+  game?.freeze(true);
+  const art = byId('prize-art');
+  byId('prize-name').textContent = catalog.get(id).name;
+  art.replaceChildren(icon(id));
+  scene = stage.hidden ? null : game?.reveal(id);
+  art.hidden = !!scene;
+  choices.hidden = true;
+  reward.className = scene ? 'live' : '';
+  reward.showModal();
+  take.focus();
+  const choose = () => {
+    reward.className = 'packed';
+    choices.hidden = false;
+    take.disabled = true;
+    if (!reward.open) reward.showModal();
+    byId('examine').focus();
+  };
+  const packed = () => {
+    closeReward();
+    if (id === 'profile' || complete) dialogue.play(complete, choose);
+    else choose();
+  };
+  take.onclick = () => {
+    take.disabled = true;
+    reward.classList.add('packing');
+    if (scene) scene.pack(packed);
+    else packed();
+  };
+  byId('examine').onclick = () => {
+    closeReward();
+    receipt = id;
+    linkTo(id);
+  };
+  byId('keep').onclick = () => {
+    closeReward();
+    resume();
+    if (stage.hidden) route();
+  };
+  reward.oncancel = (event) => {
+    event.preventDefault();
+    if (choices.hidden) take.click();
+    else byId('keep').click();
+  };
+}
 function collect(id) {
   if (bag.collect(id, accent)) {
     const chapter = chapters.find(({ ids }) => ids.includes(id));
@@ -221,11 +284,11 @@ function collect(id) {
       : chapter.ids.every((key) => bag.has(key))
         ? '✓　MISSION ' + chapter.number + ' CLEAR　›'
         : '◆　MEMORY　' + bag.count() + ' / ' + souvenirs.length + '　›';
-    receipt = id;
+
     updateItems();
     game?.refreshItems();
+    award(id, complete);
   }
-  linkTo(id);
 }
 function inspect(index) {
   if (index === -1) {
@@ -272,7 +335,7 @@ function show(section, title, paused = false) {
   byId('options').hidden = !paused;
   byId('return-lobby').hidden = room === home;
   byId('skip').hidden = room === home;
-  byId('compass').hidden = !stage.hidden || paused;
+  byId('compass').hidden = !stage.hidden || paused || bag.has('profile');
   const back = byId('back-panel');
   back.hidden = paused || stage.hidden;
   const toBag = section.id === 'locked' || !byId('receipt').hidden;
@@ -309,6 +372,10 @@ function searchRoom() {
       button.textContent = locked(item)
         ? '◆　' + number + '　？？？ を拾う'
         : item.dataset.tab + ' →';
+      if (bag.has(item.id)) {
+        button.disabled = true;
+        button.textContent = number + '　取得済み';
+      }
       button.onclick = () => inspect(i);
       return button;
     }),
@@ -316,6 +383,7 @@ function searchRoom() {
   show(byId('search'), room.dataset.room);
 }
 function route() {
+  if (reward.open) closeReward();
   if (!voice.hidden) dialogue.stop();
   let key = location.hash.slice(1) || 'title';
   if (key === 'title') {
@@ -414,14 +482,13 @@ function route() {
         key === 'profile'
           ? 'ロビーの中央にあるコンパスを調べよう。'
           : article.closest('section').querySelector('h2').textContent +
-            'の部屋で、光る石を探そう。';
+            'の部屋で、アイテムを探そう。';
       show(byId('locked'), 'LOCKED');
       return;
     }
     if (item) {
       byId('receipt').hidden = false;
-      byId('loot').textContent =
-        '◆　' + item.name + (fresh ? ' を手に入れた！' : '');
+      byId('loot').textContent = item.name + (fresh ? ' を手に入れた！' : '');
       byId('record').textContent = fresh
         ? bag.persistent
           ? (key.startsWith('skills-')
@@ -430,6 +497,8 @@ function route() {
           : '端末に保存できません。今回のみ有効です。'
         : '';
     }
+    byId('receipt').querySelector('canvas')?.remove();
+    if (item) byId('receipt').prepend(icon(key));
     const section = target.closest('section');
     if (fresh && section === room && !stage.hidden && game?.receipt) {
       byId('record').textContent =
@@ -460,13 +529,20 @@ function route() {
     if (fresh && bag.count() === souvenirs.length)
       byId('record').textContent += '　◆ すべての記憶が戻った！ 持ち物を開こう';
     for (const card of all('article', section)) card.hidden = card !== target;
-    const open = () => show(section, section.dataset.room);
-    const complete = bag.count() === souvenirs.length;
-    if (fresh && (key === 'profile' || complete)) {
-      panel.close();
-      game?.freeze(true);
-      dialogue.play(complete, open);
-    } else open();
+    show(section, section.dataset.room);
+    if (item && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const turn =
+        key === 'profile'
+          ? 'perspective(750px) rotateY(-87deg)'
+          : 'translateY(18px)';
+      target.animate(
+        [
+          { opacity: 0, transform: turn },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 350, easing: 'ease-out' },
+      );
+    }
     return;
   }
   if (stage.hidden) {
@@ -543,7 +619,7 @@ function init() {
     updateItems();
     applyTheme(bag.color);
     game?.refreshItems();
-    if (panel.open || stage.hidden || !voice.hidden) route();
+    if (panel.open || stage.hidden || !voice.hidden || reward.open) route();
   }
   updateItems();
   applyTheme(bag.color);
@@ -581,6 +657,7 @@ function init() {
   };
   window.addEventListener('keydown', (e) => {
     if (
+      reward.open ||
       e.repeat ||
       !voice.hidden ||
       stage.hidden ||

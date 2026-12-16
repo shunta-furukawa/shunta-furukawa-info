@@ -434,7 +434,10 @@ export function build({ T, paint, model, items, color, previousId, profile }) {
         active = i;
       }
     }
-    if (opening) active = -1;
+    if (profile?.dataset.locked === 'false' && near < 0) {
+      const next = marks.findIndex((m) => m.link?.dataset?.pending === 'true');
+      if (next >= 0) active = next;
+    } else if (opening) active = -1;
     const goal = active < 0 ? -0.32 : marks[active].angle - Math.PI / 2;
     const diff = goal - needle.rotation.y;
     needle.rotation.y +=
@@ -459,6 +462,7 @@ export function build({ T, paint, model, items, color, previousId, profile }) {
     fog,
     marks,
     obstacles,
+    needle,
     spawn: origin
       ? [origin.x, origin.z, origin.angle + Math.PI]
       : [-5.5, 13, 0],

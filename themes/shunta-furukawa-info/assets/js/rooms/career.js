@@ -1,4 +1,4 @@
-import { createSet } from './set.js';
+import { createSet, collectible } from './set.js';
 // The concourse opens onto the tracks at -Z. A stop's position, interaction
 // radius and pointer target all travel with its story, including on save changes.
 const exhibits = ['Scroll', 'Mobile', 'Compass', 'Meter', 'Console'];
@@ -51,7 +51,7 @@ function dateBoard(T, date, material) {
   return board;
 }
 
-export function build({ T, model, items, color }) {
+export function build({ T, itemMap, model, items, color }) {
   const {
     group,
     marks,
@@ -135,10 +135,9 @@ export function build({ T, model, items, color }) {
   ties.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   mesh(ties, basic({ color: 0x736f7b, side: T.DoubleSide }), 0, 0, 0);
   const panels = [];
-  const matShadow = basic({ color: 0x878491 }),
-    matOutline = basic({ color: 0xffffff, wireframe: true });
-  const stoneGeo = new T.OctahedronGeometry(0.48),
-    rimGeo = new T.RingGeometry(1.28, 1.45, 48);
+  const matShadow = basic({ color: 0x878491 });
+
+  const rimGeo = new T.RingGeometry(1.28, 1.45, 48);
   for (const [i, item] of items.entries()) {
     const { x, z } = line.points[i],
       angle = -(i - 2) * 0.313;
@@ -156,17 +155,8 @@ export function build({ T, model, items, color }) {
     ground(new T.CircleGeometry(2.14, 32), matShadow, p.x, 0.017, p.z);
     ground(new T.CircleGeometry(1.46, 48), ink, x, 0.115, z);
     const rim = ground(rimGeo, pink, x, 0.127, z);
-    const stone = mesh(stoneGeo, pink, x, 1.3, z);
-    stone.scale.y = 1.36;
-    const jewel = mesh(
-      new T.OctahedronGeometry(0.49),
-      matOutline,
-      0,
-      0,
-      0,
-      stone,
-    );
-    jewel.renderOrder = 1;
+    const stone = collectible(T, mesh, itemMap, item.id, pink, x, z);
+
     const lamp = mesh(
       new T.CircleGeometry(0.202, 16),
       pink,
@@ -275,7 +265,7 @@ export function build({ T, model, items, color }) {
     fog: new T.Fog(0xe2dee8, 31, 81),
     hint: wasComplete
       ? '全駅の記録を集めました。列車が運行中です'
-      : '時の駅　光る石を5つ集めて列車を動かそう',
+      : '時の駅　忘れ物を5つ集めて列車を動かそう',
     tint(value) {
       pink.color.set(value);
       trim.color.set(value);

@@ -1,4 +1,6 @@
 {{ define "main" }}
+{{ $atlas := resources.Get "items/collection.webp" | fingerprint }}
+<img id="item-atlas" src="{{ $atlas.RelPermalink }}" hidden alt="">
 {{ $data := hugo.Data.rooms }}
 {{ $scene := resources.Get "js/room-stage.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint }}
 {{ $model := resources.Get "models/explorer-a.glb" | fingerprint }}
@@ -8,6 +10,12 @@
     <span id="panel-title"></span>
     <button id="back-panel" hidden></button>
     <button id="close-panel" aria-label="ゲームに戻る" autofocus>×</button>
+  </div>
+</dialog>
+<dialog id="reward" aria-labelledby="prize-name">
+  <button id="take" aria-label="持ち物に入れる"><span id="prize-art"></span><strong id="prize-name"></strong></button>
+  <div id="prize-options" hidden>
+    <button id="examine">調べる</button><button id="keep">しまう</button>
   </div>
 </dialog>
 <button id="pickup-voice" hidden>
