@@ -157,10 +157,6 @@ kbd {
 .directory strong {
   font-size: 18px;
 }
-.directory span {
-  font-size: 13px;
-  color: var(--muted);
-}
 .directory b {
   margin-left: auto;
   color: var(--label);
@@ -595,9 +591,6 @@ body:not(.enhanced) #tutorial {
   display: none;
 }
 @media (max-width: 520px) {
-  .directory span {
-    font-size: 11px;
-  }
   #pages {
     padding: 18px 5%;
   }
@@ -687,9 +680,6 @@ body:not(.enhanced) #tutorial {
 }
 #meter::-moz-progress-bar {
   background: var(--accent);
-}
-#tip {
-  font-size: 14px;
 }
 #items {
   padding: 0;
@@ -927,14 +917,10 @@ body:not(.enhanced) #tutorial {
   font: 800 10px var(--display);
   letter-spacing: .1em;
   color: var(--label);
-  margin-right: 10px;
 }
+#objective:has(+ #hint:not([hidden])) { visibility: hidden; }
 #objective strong { font-size: 15px; }
-#objective span {
-  display: block;
-  margin-top: 3px;
-  color: #eeeef7;
-}
+#objective strong:not(:empty) { margin-left: 10px; }
 #mission-link span { color: var(--label); }
 #mission-clear {
   display: block;
@@ -948,7 +934,8 @@ body:not(.enhanced) #tutorial {
 }
 #chapters { margin-top: 18px; }
 #chapters .ticket { display: block; margin-bottom: 10px; }
-#chapters h3 { font-size: 18px; margin: 4px 0 8px; }
+#chapters h3 { font-size: 18px; margin: 4px 0 0; }
+#chapters a.ticket h3::after { content: "↗"; float: right; color: var(--label); }
 #chapters .cleared { border-color: #68687a; }
 #chapters .text { margin: 8px 0 0; }
 @media (max-width: 720px) {
@@ -1143,7 +1130,7 @@ body:has(#pickup-voice:not([hidden])) :is(.hud, .pad, #hint, #objective) {
   box-shadow: 0 0 12px var(--accent);
 }
 #title-screen h1 {
-  margin: 22px 0 26px;
+  margin: 0;
   color: white;
   font: 800 min(7vw, 12vh) / 1 var(--display);
   text-transform: uppercase;
@@ -1154,12 +1141,6 @@ body:has(#pickup-voice:not([hidden])) :is(.hud, .pad, #hint, #objective) {
   color: #08080d;
   -webkit-text-stroke: clamp(2px,.24vw,4px) var(--accent);
   paint-order: stroke fill;
-}
-.title-brand p {
-  padding-left: 14px;
-  border-left: 3px solid var(--accent);
-  font-size: clamp(13px,1.2vw,18px);
-  letter-spacing: .07em;
 }
 #title-actions {
   margin-top: clamp(24px,6vh,65px);
@@ -1237,13 +1218,13 @@ body:has(#pickup-voice:not([hidden])) :is(.hud, .pad, #hint, #objective) {
       url('/images/world/title-port.webp') 80% top / auto 63% no-repeat;
   }
   .title-content { justify-content: flex-end; padding-top: 38dvh; }
-  #title-screen h1 { font-size: 11.1vw; margin: 12px 0 16px; }
+  #title-screen h1 { font-size: 11.1vw; margin: 0; }
   #title-actions { margin-top: 22px; }
   .title-content::before { top: max(24px,env(safe-area-inset-top)); left: 7vw; }
 }
 @media (max-height:550px) {
   .title-content { padding-block: 20px; }
   #title-actions { margin-top: 8px; }
-  #title-screen h1 { margin: 10px 0; }
+  #title-screen h1 { margin: 0; }
   #title-actions button { min-height: 40px; padding: 5px 0; }
 }

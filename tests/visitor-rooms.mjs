@@ -68,6 +68,12 @@ test(
       });
     await p.goto(url);
     await p.waitForSelector('#title-screen:visible');
+    assert.equal(
+      await p
+        .locator('.title-content > :not(h1, #title-actions, #title-status)')
+        .count(),
+      0,
+    );
     await shot('title390');
     assert(
       !requests.some((r) => r.endsWith('.glb') || r.includes('room-stage')),
@@ -137,6 +143,7 @@ test(
     await p.tap('#objective');
     await p.waitForSelector('#missions:visible');
     assert.equal(await p.locator('#chapters .cleared').count(), 0);
+    assert.equal(await p.locator('#missions p').count(), 0);
     await shot('missions390');
     await p.tap('#close-panel');
     // Follow a shallow stick tilt through WORKS, without pressing F.

@@ -28,8 +28,8 @@
       <a href="#lobby" id="skip-hud">スキップ →</a>
       <button id="pause" aria-label="ゲームメニュー" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
     </div>
-    <a id="objective" href="#missions" aria-haspopup="dialog" hidden>
-      <small></small><strong></strong><span></span>
+    <a id="objective" href="#missions" aria-label="ミッション一覧" aria-haspopup="dialog" hidden>
+      <small></small><strong></strong>
     </a>
     <div id="hint" role="status" hidden></div>
     <div class="pad">
@@ -63,33 +63,26 @@
     </div>
     <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#inventory">持ち物</a><a href="#lobby">ロビー</a></div>
     <section id="missions" data-room="MISSIONS">
-      <p class="kicker">LOBBY　 /　 ミッション</p>
-      <h2>僕の記憶を取り戻す</h2>
-      <p>目を覚ますと、見覚えのある港にいた。名前も、ここで何をしていたのかも思い出せない。だけど、あのコンパスだけは覚えている。</p>
+      <h2>ミッション</h2>
       <div id="chapters">
         <div class="ticket" data-chapter="profile">
           <small></small><h3>僕は誰だ？</h3>
-          <p>広場の真ん中にあるコンパスを調べよう。針の下に、僕の名前が書かれたカードがある。</p>
           <a class="text" href="#lobby">ロビーへ →</a>
         </div>
         <a class="ticket" data-chapter="career" href="#career">
           <small></small><h3>歩んできた道をたどる</h3>
-          <p>時の駅で、仕事や研究の転機を思い出そう。</p>
         </a>
         <a class="ticket" data-chapter="works" href="#works">
           <small></small><h3>この手で作ったもの</h3>
-          <p>展示を起動して、僕がどこを作ったのか思い出そう。</p>
         </a>
         <a class="ticket" data-chapter="skills" href="#skills">
           <small></small><h3>もう一度、使えるように</h3>
-          <p>光る石を集めて、開発やデザインのスキルを取り戻そう。</p>
         </a>
         <a class="ticket" data-chapter="feed" href="#feed">
           <small></small><h3>僕の声を探す</h3>
-          <p>電波を受信して、かつての僕が発信した言葉を探そう。</p>
         </a>
       </div>
-      <a class="text" href="#inventory">持ち物から記録を読み返す →</a>
+      <a class="text" href="#inventory">持ち物 →</a>
     </section>
     <section id="inventory" data-room="INVENTORY">
       <div class="total"><h2>持ち物</h2><strong id="progress"></strong></div>
@@ -100,11 +93,9 @@
         <span>ミッション ›</span>
       </a>
       <progress id="meter" aria-label="取り戻した記憶"></progress>
-      <p id="tip"></p>
       <div class="ticket" id="album-complete" hidden>
         <small>◆　MEMORY COMPLETE</small>
         <h3>すべての記憶を取り戻しました</h3>
-        <p>古川俊太のプロフィール、経歴、作品、スキル、発信をすべて閲覧できます。</p>
         <a class="text" href="#contact">連絡先を見る →</a>
       </div>
       <ol id="items"></ol>
@@ -127,7 +118,7 @@
       <p class="kicker">00　 /　 HOW TO PLAY</p>
       <h2>まずは、走ってみよう。</h2>
       <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。移動中は自動でダッシュします。門は通り抜けるかタップすると移動できます。</p>
-      <p>ロビーのコンパスに近づいて「調べる」か F キーで名前を思い出そう。門の先の光る石には、仕事の記憶やスキルが残っています。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
+      <p>「調べる」か F キーで入手。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
       <p>画面をドラッグして周囲を見渡せます。</p>
       <ol id="steps">
         <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
@@ -147,10 +138,9 @@
     {{ $terminal := resources.Get "models/lobby.glb" | fingerprint }}
     <section data-src="{{ partial "room-url.html" "lobby" }}" data-model="{{ $terminal.RelPermalink }}" id="lobby" data-room="LOBBY">
       <button id="compass" class="row" hidden>中央のコンパスを調べる</button>
-      <p class="kicker" id="travel">移動先を選ぶ</p>
       <div class="directory">
       {{ range $i,$r := $data.rooms }}
-        <a data-stop="{{ .en }}" href="#{{ .id }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><span>{{ .hint }}</span><b>↗</b></a>
+        <a data-stop="{{ .en }}" href="#{{ .id }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><b>↗</b></a>
       {{ end }}
       </div>
       <a class="text" id="return-lobby" href="#lobby">ロビーへ戻る →</a>
@@ -180,7 +170,6 @@
         </article>
       {{ end }}
       {{ else if eq .id "works" }}
-      <p>開発したものと、その中で私が担当した範囲をまとめました。</p>
       {{ range $n,$work := $data.works }}
         <article id="works-{{ .id }}" data-stop="{{ .label }}" data-tab="{{ .label }}">
           <small>{{ with .era }}{{ (index hugo.Data.stories (printf "_%s" .)).period }} の仕事{{ else }}PERSONAL PROJECT{{ end }}</small>
@@ -215,7 +204,7 @@
       {{ end }}{{ end }}{{ end }}
       {{ else if eq .id "feed" }}
         <article id="feed-x" data-stop="X" data-tab="つぶやき">
-          <h3>{{ site.Params.twitter_handle }}</h3><p>日々のつぶやきはXに投稿しています。</p>
+          <h3>{{ site.Params.twitter_handle }}</h3>
           <a class="primary" href="{{ site.Params.social.x }}" target="_blank" rel="noopener noreferrer">Xで投稿を見る ↗</a>
           <button hidden id="timeline">このページで投稿を読み込む</button><small>表示するとXに接続します。</small>
           <div id="tweets"></div>
@@ -251,7 +240,6 @@
     {{ end }}
     <section id="contact" data-room="CONTACT">
       <p class="kicker">CONTACT</p><h2>連絡先</h2>
-      <p>仕事についてのご相談や、このサイトの感想はこちらからどうぞ。</p>
       <a data-stop="MAIL" class="row" href="mailto:{{ site.Params.contact_email }}">{{ site.Params.contact_email }} ↗</a>
       <a data-stop="LINKEDIN" class="row" href="{{ site.Params.social.linkedin }}">LinkedIn ↗</a><a data-stop="X" class="row" href="{{ site.Params.social.x }}">X ↗</a>
     </section>
