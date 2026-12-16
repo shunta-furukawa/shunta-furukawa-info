@@ -251,7 +251,7 @@ function gallery(room, labels, color, exhibit) {
 export async function createStage(
   host,
   modelURL,
-  { inspect, task, fail, hint, updateObjective },
+  { inspect, task, fail, hint },
 ) {
   const letteringReady = loadLettering();
   const renderer = new T.WebGLRenderer({ antialias: true });
@@ -568,8 +568,7 @@ export async function createStage(
     if (hit === -1) return;
     if (hit === -4) {
       if (near === -1) inspect(-1);
-      else if (document.getElementById('objective').hidden)
-        hint('コンパスのそばで調べよう');
+      else hint('コンパスのそばで調べよう');
       return;
     }
     if (labels[hit]?.dataset.locked === 'true' && hit !== near) {
@@ -662,7 +661,6 @@ export async function createStage(
           : -3;
     if (index !== near) {
       near = index;
-      if (room === 'lobby') updateObjective(index === -1);
       button.disabled =
         index === -3 || stage.gates.some((gate) => gate.index === index);
       button.textContent =

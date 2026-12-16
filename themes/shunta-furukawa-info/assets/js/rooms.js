@@ -56,8 +56,7 @@ const lists = new Map();
 function task(key) {
   if (room?.id !== 'tutorial' || !key || done.has(key)) return;
   done.add(key);
-  if (key === 'chip')
-    byId('hint').textContent = '見覚えのある港だ。正面のゲートを抜けよう';
+  if (key === 'chip') byId('hint').textContent = '正面のゲートへ';
   const li = document.querySelector('[data-task="' + key + '"]');
   if (li) {
     li.classList.add('done');
@@ -111,6 +110,10 @@ function updateMissions() {
     card.querySelector('small').textContent =
       'MISSION ' +
       number +
+      '   /   ' +
+      (card.dataset.chapter === 'profile'
+        ? 'LOBBY'
+        : byId(card.dataset.chapter).dataset.room) +
       '　' +
       (complete ? '✓ CLEAR' : count + ' / ' + ids.length);
   }
@@ -119,24 +122,12 @@ function updateMissions() {
   const link = chapters[0].card.querySelector('a');
   link.href = profile ? '#profile' : '#lobby';
   link.textContent = profile ? 'プロフィールカードを読む →' : 'ロビーへ →';
-  byId('objective').hidden = room !== home || cleared === chapters.length;
-  updateObjective(false);
-}
-function updateObjective(atCompass) {
   const objective = byId('objective');
-  if (objective.hidden) return;
-  const named = bag.has('profile');
-  objective.querySelector('small').textContent = named
+  objective.hidden = room !== home || cleared === chapters.length;
+  objective.querySelector('small').textContent = profile
     ? 'MEMORY　' + bag.count() + ' / ' + souvenirs.length + '　›'
     : 'MISSION 01　›';
-  objective.querySelector('strong').textContent = named
-    ? '失った記憶を取り戻そう'
-    : '僕は誰だ？';
-  objective.querySelector('span').textContent = named
-    ? '門の先で、僕の仕事やスキルを思い出そう'
-    : atCompass
-      ? '針の下にカードがある。「調べる」を押そう'
-      : '名前が思い出せない。中央のコンパスを調べよう';
+  objective.querySelector('strong').textContent = profile ? '' : '僕は誰だ？';
 }
 function updateItems() {
   updateMissions();
@@ -176,10 +167,6 @@ function renderBag() {
   memory.querySelector('small').textContent =
     'MEMORY　' + Math.floor((bag.count() * 100) / souvenirs.length) + '%';
   byId('album-complete').hidden = !complete;
-  byId('tip').hidden = complete;
-  byId('tip').textContent = bag.count()
-    ? '取り戻した記憶を、持ち物から読み返そう。'
-    : 'ロビー中央のコンパスを調べると、プロフィールカードが手に入ります。';
   const collected = [],
     missing = [];
   souvenirs.forEach(({ id, name }, i) => {
@@ -501,7 +488,6 @@ async function launch() {
     const module = await import(stage.dataset.scene);
     game = await module.createStage(byId('viewport'), stage.dataset.model, {
       task,
-      updateObjective,
       inspect,
       hint,
       fail,
