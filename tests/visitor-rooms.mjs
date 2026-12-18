@@ -433,9 +433,22 @@ test(
     for (const id of ['career', 'works', 'skills', 'feed', 'playroom']) {
       await visit(id);
       await loaded(id);
-      await p.keyboard.down('ArrowDown');
+      // Entrance positions are offset from the central exit in four rooms.
+      const slope = {
+        career: 0,
+        works: 0.19,
+        skills: 0.57,
+        feed: -0.19,
+        playroom: -0.18,
+      }[id];
+      const pad = await p.locator('#stick').boundingBox();
+      await p.mouse.move(
+        pad.x + pad.width * (0.5 + 0.25 * slope),
+        pad.y + pad.height * 0.75,
+      );
+      await p.mouse.down();
       await loaded('lobby');
-      await p.keyboard.up('ArrowDown');
+      await p.mouse.up();
       await shot('return-' + id);
       await p.keyboard.down('ArrowDown');
       await loaded(id);
