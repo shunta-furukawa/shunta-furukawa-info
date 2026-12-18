@@ -34,7 +34,11 @@
     <div class="hud">
       <span id="place"></span>
       <a href="#lobby" id="skip-hud">スキップ →</a>
-      <button id="pause" aria-label="ゲームメニュー" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+      <button id="pause" aria-haspopup="dialog" aria-controls="panel">
+        <img src="/images/logo.jpg" alt="" width="44" height="44">
+        <span><strong id="count"></strong><b id="percent"></b></span>
+        {{ partial "ui-icon.html" "menu" }}
+      </button>
     </div>
     <a id="objective" href="#missions" aria-label="ミッション一覧" aria-haspopup="dialog" hidden>
       <small></small><strong></strong>
@@ -48,66 +52,65 @@
   </div>
   <noscript>このゲームを遊ぶにはJavaScriptを有効にしてください。<a href="mailto:{{ site.Params.contact_email }}">連絡先</a></noscript>
   <div id="pages" hidden>
+    <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#lobby">ロビー</a></div>
     <div id="options" hidden>
-      <a class="bag-link" href="#inventory">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6V3h6v3M4 11l8 3 8-3M12 12v4"/><rect x="4" y="6" width="16" height="15" rx="4"/></svg>
-        持ち物 <span id="count"></span> ›
-      </a>
-      <a href="#missions" id="mission-link">ミッション <span></span>　›</a>
-      <div id="save-line">
-        <label for="slot">セーブ</label>
-        <select id="slot" aria-label="セーブデータを切り替える"><option></option><option></option><option></option></select>
-        <small id="save-state" role="status"></small>
+      <div id="memory">
+        <img src="/images/logo.jpg" width="82" height="82" alt="">
+        <div class="identity"><small id="area"></small><strong></strong></div>
+        <div class="completion"><span id="progress"></span><b id="rate"></b></div>
+        <progress id="meter" aria-label="アイテム取得数"></progress>
       </div>
-      <button id="resume">ゲームを続ける</button>
-      <a href="#guide">操作方法</a>
-      <a href="#contact">連絡先</a>
-      <details id="theme"><summary>テーマカラー</summary>
-        <div><label>テーマカラー <input id="theme-color" type="color" value="#ff3b8d"></label>
-        <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
-      </details>
-      <button id="reading">軽量モード</button>
-      <a href="#title" id="to-title">タイトルへ戻る</a>
+      <div class="commands">
+        <a href="#inventory">{{ partial "ui-icon.html" "bag" }}持ち物</a>
+        <a href="#missions" id="mission-link">{{ partial "ui-icon.html" "book" }}ミッション<span></span></a>
+        <a href="#system">{{ partial "ui-icon.html" "settings" }}設定</a>
+      </div>
+      <div id="menu-body">
+        <section id="system" data-room="SYSTEM">
+          <details id="theme"><summary>テーマカラー</summary>
+            <div><label>色を選ぶ <input id="theme-color" type="color" value="#ff3b8d"></label>
+            <button id="reset-pink">ピンクに戻す</button><small id="color-status" role="status"></small></div>
+          </details>
+          <button id="reading">{{ partial "ui-icon.html" "camera" }}<span>軽量モード</span></button>
+          <a href="#guide">{{ partial "ui-icon.html" "help" }}操作方法</a>
+          <a href="#contact">{{ partial "ui-icon.html" "send" }}連絡先</a>
+          <small id="save-state" role="status"></small>
+        </section>
+        <section id="missions" data-room="MISSIONS">
+          <h2 class="visually-hidden">ミッション</h2>
+          <div id="chapters">
+            <div class="ticket" data-chapter="profile">
+              <small></small><h3>僕は誰だ？</h3>
+            </div>
+            <div class="ticket" data-chapter="career">
+              <small></small><h3>歩んできた道をたどる</h3>
+            </div>
+            <div class="ticket" data-chapter="works">
+              <small></small><h3>この手で作ったもの</h3>
+            </div>
+            <div class="ticket" data-chapter="skills">
+              <small></small><h3>もう一度、使えるように</h3>
+            </div>
+            <div class="ticket" data-chapter="feed">
+              <small></small><h3>僕の声を探す</h3>
+            </div>
+          </div>
+        </section>
+        <section id="inventory" data-room="INVENTORY">
+          <h2 class="visually-hidden">持ち物</h2>
+          <div class="ticket" id="album-complete" hidden>
+            <small>◆　MEMORY COMPLETE</small>
+            <h3>すべての記憶を取り戻しました</h3>
+            <a class="text" href="#contact">連絡先を見る →</a>
+          </div>
+          <ol id="items"></ol>
+        </section>
+      </div>
+      <div class="menu-footer">
+        <a href="#title" id="to-title">{{ partial "ui-icon.html" "home" }}タイトルへ戻る</a>
+        <button id="resume">ゲームを続ける {{ partial "ui-icon.html" "chevron" }}</button>
+      </div>
     </div>
-    <div id="reader" hidden><button id="play">3Dで遊ぶ</button><a href="#menu">メニュー</a><a href="#inventory">持ち物</a><a href="#lobby">ロビー</a></div>
-    <section id="missions" data-room="MISSIONS">
-      <h2>ミッション</h2>
-      <div id="chapters">
-        <div class="ticket" data-chapter="profile">
-          <small></small><h3>僕は誰だ？</h3>
-          <a class="text" href="#lobby">ロビーへ →</a>
-        </div>
-        <a class="ticket" data-chapter="career" href="#career">
-          <small></small><h3>歩んできた道をたどる</h3>
-        </a>
-        <a class="ticket" data-chapter="works" href="#works">
-          <small></small><h3>この手で作ったもの</h3>
-        </a>
-        <a class="ticket" data-chapter="skills" href="#skills">
-          <small></small><h3>もう一度、使えるように</h3>
-        </a>
-        <a class="ticket" data-chapter="feed" href="#feed">
-          <small></small><h3>僕の声を探す</h3>
-        </a>
-      </div>
-      <a class="text" href="#inventory">持ち物 →</a>
-    </section>
-    <section id="inventory" data-room="INVENTORY">
-      <div class="total"><h2>持ち物</h2><strong id="progress"></strong></div>
-      <a id="memory" href="#missions">
-        <img src="/images/logo.jpg" width="48" height="48" loading="lazy" alt="" hidden>
-        <b aria-hidden="true">?</b>
-        <span><small class="kicker"></small><strong></strong></span>
-        <span>ミッション ›</span>
-      </a>
-      <progress id="meter" aria-label="取り戻した記憶"></progress>
-      <div class="ticket" id="album-complete" hidden>
-        <small>◆　MEMORY COMPLETE</small>
-        <h3>すべての記憶を取り戻しました</h3>
-        <a class="text" href="#contact">連絡先を見る →</a>
-      </div>
-      <ol id="items"></ol>
-    </section>
     <section id="studio" data-room="STUDIO" hidden></section>
     <section id="locked" data-room="LOCKED">
       <p class="kicker">未取得</p><h2>？？？</h2>
@@ -126,7 +129,7 @@
       <p class="kicker">00　 /　 HOW TO PLAY</p>
       <h2>まずは、走ってみよう。</h2>
       <p>正面のチップを拾って、ロビーの扉へ。キーボードか画面のスティックで移動できます。移動中は自動でダッシュします。門は通り抜けるかタップすると移動できます。</p>
-      <p>「調べる」か F キーで入手。右上のメニュー → 持ち物（I キー）から、いつでも読み返せます。</p>
+      <p>「調べる」か F キーで入手。右上の顔アイコンか I キーで持ち物を開き、、いつでも読み返せます。</p>
       <p>画面をドラッグして周囲を見渡せます。</p>
       <ol id="steps">
         <li data-task="move">前後左右に移動 <kbd>WASD / ↑ ↓ ← →</kbd></li>
@@ -135,7 +138,6 @@
         <li data-task="chip">チップに重なって拾う</li>
         <li data-task="door">ゲートを通ってロビーへ</li>
       </ol>
-      <a class="text" id="skip" href="#lobby">ロビーへ →</a>
     </section>
     <section id="profile" data-room="PROFILE" data-tab="プロフィール">
       <p class="kicker">PROFILE　 /　 TOKYO, JAPAN</p>
@@ -151,7 +153,6 @@
         <a data-stop="{{ .en }}" href="#{{ .id }}"><small>0{{ add 1 $i }}</small><strong>{{ .title }}</strong><b>↗</b></a>
       {{ end }}
       </div>
-      <a class="text" id="return-lobby" href="#lobby">ロビーへ戻る →</a>
     </section>
     {{ range $i,$room := $data.rooms }}
     <section data-src="{{ partial "room-url.html" .id }}" id="{{ .id }}" data-room="{{ .en }}"

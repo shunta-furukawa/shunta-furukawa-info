@@ -173,8 +173,14 @@ test(
     );
     await shot('lobby1360');
     await p.tap('#pause');
-    await p.tap('.bag-link');
     await p.waitForSelector('#items button:disabled');
+    assert.equal(await p.innerText('#percent'), '0%');
+    assert.equal(
+      await p.locator('#options select,#chapters a, #return-lobby').count(),
+      0,
+    );
+    assert.equal(await p.locator('#panel .directory:visible').count(), 0);
+    assert(await p.isVisible('#pause img'));
     assert.equal(
       await p.locator('#items button:disabled').count(),
       itemIds.length,
@@ -234,13 +240,15 @@ test(
     await p.keyboard.press('f');
     assert(!(await p.isVisible('#panel')));
     await p.tap('#pause');
+    await p.tap('.commands [href="#system"]');
     await p.tap('#theme summary');
     await p.locator('#theme-color').fill('#42ccff');
     await p.locator('#theme-color').dispatchEvent('change');
     assert.equal(await accent(), '#42ccff');
     await p.tap('#reset-pink');
     assert(!requests.some((r) => r.includes('/models/feed.')));
-    await p.tap('.directory [href="#works"]');
+    await p.tap('#resume');
+    await visit('works');
     await loaded('works');
     assert(requests.some((r) => r.includes('/models/works.')));
     await shot('works1360');
@@ -279,8 +287,8 @@ test(
     await shot('receipt');
     await p.tap('#back-panel');
     await p.waitForSelector('#inventory:visible');
-    await p.tap('#back-panel');
-    await p.waitForSelector('#slot:visible');
+    assert.equal(await p.innerText('#rate'), '9%');
+    assert.equal(await p.innerText('#percent'), '9%');
     await p.tap('#close-panel');
     assert(await p.isDisabled('#inspect'));
     await p.keyboard.press('i');
@@ -294,15 +302,22 @@ test(
     await p.tap('#close-panel');
     await loaded('lobby');
     await p.tap('#pause');
-    await p.selectOption('#slot', { index: 1 });
+    await p.tap('#to-title');
+    await p.tap('#title-new');
+    await p.tap('#file-list button:nth-child(2)');
+    await loaded('tutorial');
+    await p.tap('#pause');
+    await p.waitForSelector('#inventory:visible');
     assert.equal(await p.innerText('#mission-link span'), '0 / 5');
     assert.equal((await saved()).active, 1);
-    await p.tap('.bag-link');
-    await p.waitForSelector('#inventory:visible');
     assert.equal(await p.locator('#items a').count(), 0);
     assert.equal(await p.innerText('#memory strong'), '？？？');
-    await visit('menu');
-    await p.selectOption('#slot', { index: 0 });
+    await p.tap('#to-title');
+    await p.tap('#title-load');
+    await p.tap('#file-list button:first-child');
+    await loaded('lobby');
+    await p.tap('#pause');
+    await p.waitForSelector('#inventory:visible');
     assert.equal(await p.innerText('#mission-link span'), '1 / 5');
     assert.equal(
       await p.locator('#count').textContent(),
@@ -310,7 +325,8 @@ test(
     );
     await p.setViewportSize(phone);
     assert(!requests.some((path) => path.includes('/models/skills.')));
-    await p.tap('.directory [href="#skills"]');
+    await p.tap('#resume');
+    await visit('skills');
     await loaded('skills');
     assert(requests.some((path) => path.includes('/models/skills.')));
     await shot('skills390');
@@ -322,7 +338,6 @@ test(
     assert.equal(await p.locator('[data-pair]:visible').count(), 0);
     await p.tap('#close-panel');
     await p.tap('#pause');
-    await p.tap('.bag-link');
     await p.waitForSelector('#inventory:visible');
     await shot('inventory390');
     assert(
@@ -418,15 +433,16 @@ test(
     for (const id of ['career', 'works', 'skills', 'feed', 'playroom']) {
       await visit(id);
       await loaded(id);
-      await p.tap('#pause');
-      await p.tap('#return-lobby');
+      await p.keyboard.down('ArrowDown');
       await loaded('lobby');
+      await p.keyboard.up('ArrowDown');
       await shot('return-' + id);
       await p.keyboard.down('ArrowDown');
       await loaded(id);
       await p.keyboard.up('ArrowDown');
     }
     await p.tap('#pause');
+    await p.tap('.commands [href="#system"]');
     await p.tap('#reading');
     await p.waitForSelector('#spots button');
     requests.length = 0;
@@ -487,8 +503,16 @@ test(
     assert.equal(await p.isVisible('#pickup-voice'), false);
     assert.doesNotMatch(await p.innerText('#inventory'), /僕|……/);
     assert.equal(await p.locator('#chapters .cleared').count(), 5);
-    assert.match(await p.innerText('#memory small'), /100%/);
+    assert.match(await p.innerText('#rate'), /100%/);
     await shot('complete');
+    await p.tap('#items a[href="#feed-github"]');
+    await p.waitForSelector('#feed-github:visible');
+    await p.tap('#reader [href="#menu"]');
+    await p.waitForSelector('#inventory:visible');
+    assert.equal(
+      await p.evaluate(() => document.activeElement.hash),
+      '#feed-github',
+    );
     await p.tap('#album-complete a');
     await p.waitForSelector('#contact:visible');
     await p.evaluate(() => localStorage.clear());
