@@ -82,6 +82,7 @@ const title = createTitle(bag, (destination) => {
 const catalog = new Map(souvenirs.map((item) => [item.id, item]));
 const locked = (el) => el.dataset.locked === 'true';
 let receipt, hintTimer;
+let selectedItem;
 function hint(text) {
   clearTimeout(hintTimer);
   const el = byId('hint');
@@ -126,15 +127,10 @@ function updateMissions() {
       souvenirs.some(({ id }) => id.startsWith(prefix) && !bag.has(id)),
     );
   }
-  const link = chapters[0].card.querySelector('a');
-  link.href = profile ? '#inventory' : '#lobby';
-  link.textContent = profile ? '持ち物へ →' : 'ロビーへ →';
   const objective = byId('objective');
-  objective.hidden = room !== home || cleared === chapters.length;
-  objective.querySelector('small').textContent = profile
-    ? 'MEMORY　' + bag.count() + ' / ' + souvenirs.length + '　›'
-    : 'MISSION 01　›';
-  objective.querySelector('strong').textContent = profile ? '' : '僕は誰だ？';
+  objective.hidden = room !== home || profile || cleared === chapters.length;
+  objective.querySelector('small').textContent = 'MISSION 01　›';
+  objective.querySelector('strong').textContent = '僕は誰だ？';
 }
 function updateItems() {
   updateMissions();
@@ -154,25 +150,23 @@ function updateItems() {
     progress = count + ' / ' + souvenirs.length;
   byId('count').textContent = byId('progress').textContent = progress;
   byId('meter').max = souvenirs.length;
+  byId('meter').style.setProperty('--total', souvenirs.length);
   byId('meter').value = count;
-  const select = byId('slot');
-  Array.from(select.options).forEach((option, i) => {
-    option.textContent = 'FILE ' + (i + 1) + '　◆ ' + bag.count(i);
-  });
-  select.selectedIndex = bag.active;
+  const rate = Math.floor((100 * count) / souvenirs.length) + '%';
+  byId('percent').textContent = byId('rate').textContent = rate;
+  byId('pause').setAttribute(
+    'aria-label',
+    'ゲームメニュー　持ち物 ' + progress + '　' + rate,
+  );
+  byId('memory').querySelector('strong').textContent = bag.has('profile')
+    ? '古川 俊太'
+    : '？？？';
   byId('save-state').textContent = bag.persistent
     ? 'この端末に自動保存'
     : 'この画面でのみ有効';
 }
 function renderBag() {
   const complete = bag.count() === souvenirs.length;
-  const memory = byId('memory');
-  const known = bag.has('profile');
-  memory.querySelector('img').hidden = !known;
-  memory.querySelector('b').hidden = known;
-  memory.querySelector('strong').textContent = known ? '古川 俊太' : '？？？';
-  memory.querySelector('small').textContent =
-    'MEMORY　' + Math.floor((bag.count() * 100) / souvenirs.length) + '%';
   byId('album-complete').hidden = !complete;
   const collected = [],
     missing = [];
@@ -204,8 +198,10 @@ function setMode() {
   stage.hidden = readOnly || failed;
   document.body.classList.toggle('reading', stage.hidden);
   byId('reader').hidden = !stage.hidden;
-  byId('play').hidden = failed;
-  byId('reading').hidden = byId('resume').hidden = stage.hidden;
+  byId('play').hidden = reading.hidden = failed;
+  reading.querySelector('span').textContent = stage.hidden
+    ? '3Dモードに戻す'
+    : '軽量モード';
   if (stage.hidden) {
     game?.leave();
     panel.close();
@@ -265,7 +261,6 @@ function award(id, complete) {
   byId('keep').onclick = () => {
     closeReward();
     resume();
-    if (stage.hidden) route();
   };
   reward.oncancel = (event) => {
     event.preventDefault();
@@ -319,6 +314,7 @@ function inspect(index) {
   else linkTo(item.id || item.hash.slice(1));
 }
 function dismiss() {
+  selectedItem = undefined;
   panel.close();
   byId('theme').open = false;
   game?.freeze(false);
@@ -329,18 +325,35 @@ function resume() {
   stopStars();
   history.replaceState(null, '', '#' + room.id);
   dismiss();
+  if (stage.hidden) route();
 }
 function show(section, title, paused = false) {
   for (const el of rooms) el.hidden = el !== section;
   byId('options').hidden = !paused;
-  byId('return-lobby').hidden = room === home;
-  byId('skip').hidden = room === home;
+  panel.classList.toggle('player-menu', paused);
+  byId('reader').hidden = !stage.hidden || paused;
+  if (paused) {
+    byId('area').textContent = room.dataset.room;
+    for (const tab of all('.commands a')) {
+      if (tab.hash === '#' + section.id)
+        tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+    byId('menu-body').scrollTop = 0;
+  }
   byId('compass').hidden = !stage.hidden || paused || bag.has('profile');
   const back = byId('back-panel');
   back.hidden = paused || stage.hidden;
   const toBag = section.id === 'locked' || !byId('receipt').hidden;
   back.textContent = toBag ? '← 持ち物' : '← メニュー';
-  back.onclick = () => linkTo(toBag ? 'inventory' : 'menu');
+  back.onclick = () =>
+    linkTo(
+      toBag
+        ? 'inventory'
+        : section.id === 'tutorial' || section.id === 'contact'
+          ? 'system'
+          : 'menu',
+    );
   if (stage.hidden) {
     window.scrollTo(0, 0);
     return;
@@ -349,7 +362,10 @@ function show(section, title, paused = false) {
   byId('panel-title').textContent = title;
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
-  byId('close-panel').focus({ preventScroll: true });
+  (paused
+    ? document.querySelector('.commands [aria-current]')
+    : byId('close-panel')
+  ).focus({ preventScroll: true });
 }
 function menu() {
   if (!stage.hidden && !panel.open) linkTo('menu');
@@ -387,6 +403,7 @@ function route() {
   if (!voice.hidden) dialogue.stop();
   let key = location.hash.slice(1) || 'title';
   if (key === 'title') {
+    selectedItem = undefined;
     if (room) bag.play(room.id, true);
     clearTimeout(hintTimer);
     stopBeat();
@@ -422,9 +439,15 @@ function route() {
   const article = target?.matches('article[data-stop]') ? target : null;
   const overlay =
     article ||
-    ['contact', 'profile', 'guide', 'menu', 'inventory', 'missions'].includes(
-      key,
-    );
+    [
+      'contact',
+      'profile',
+      'guide',
+      'menu',
+      'inventory',
+      'missions',
+      'system',
+    ].includes(key);
   const next = overlay
     ? room || article?.closest('section') || home
     : target?.matches('section[data-src]')
@@ -454,17 +477,20 @@ function route() {
   const fresh = receipt === key;
   receipt = undefined;
   byId('mission-clear').hidden = !fresh || !byId('mission-clear').textContent;
-  if (key === 'missions') {
-    show(target, 'MISSIONS');
-    return;
-  }
-  if (key === 'menu') {
-    show(home, 'MENU', true);
-    return;
-  }
-  if (key === 'inventory') {
-    renderBag();
-    show(target, 'INVENTORY');
+  if (['menu', 'inventory', 'missions', 'system'].includes(key)) {
+    const page = key === 'menu' ? byId('inventory') : target;
+    if (page.id === 'inventory') renderBag();
+    if (page.id !== 'system') byId('theme').open = false;
+    show(page, 'MENU', true);
+    if (selectedItem && page.id === 'inventory') {
+      const entry = all('#items a').find((a) => a.hash === selectedItem.hash);
+      if (entry) {
+        byId('menu-body').scrollTop = selectedItem.top;
+        entry.focus({ preventScroll: true });
+        entry.scrollIntoView({ block: 'nearest' });
+      }
+      selectedItem = undefined;
+    }
     return;
   }
   if (key === 'guide') {
@@ -630,10 +656,6 @@ function init() {
     if (!e.key || ['shunta-save-slots-v1', 'sf-rooms-color'].includes(e.key))
       restore();
   });
-  byId('slot').onchange = (e) => {
-    bag.select(e.target.selectedIndex);
-    restore();
-  };
   byId('compass').onclick = () => collect('profile');
   function choose(color) {
     applyTheme(color);
@@ -680,6 +702,8 @@ function init() {
     const a = e.target.closest('a[href^="#"]');
     if (a) {
       e.preventDefault();
+      if (a.closest('#items'))
+        selectedItem = { hash: a.hash, top: byId('menu-body').scrollTop };
       linkTo(a.hash.slice(1));
     }
   });
